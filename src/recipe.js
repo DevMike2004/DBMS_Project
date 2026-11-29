@@ -6,6 +6,9 @@
 //***   GET    /api/tags?recipe_id=3     tags on one recipe
 //***   GET    /api/tags/:id             one tag and its recipes
 //***   GET    /api/recipes              list recipes (?search= &tag= &max_cost= &max_minutes=)
+//***   GET    /api/recipes/cookable     recipes you can make right now
+//***   GET    /api/recipes/almost       recipes missing 1 or 2 ingredients (?max_missing=)
+//***   GET    /api/recipes/use-it-up    recipes using ingredients expiring soon (?days=, default 7)
 //***   GET    /api/recipes/:id          one recipe with ingredients, tags and cost
 //***   POST   /api/recipes              create a recipe (one transaction)
 //***   PUT    /api/recipes/:id          edit a recipe (one transaction)
@@ -222,6 +225,117 @@ router.get("/recipes", async (req, res) => {
     } catch (err) {
         console.error("SQL Error in GET /recipes:", err);
         errorPage(res, 500, "An error occurred while fetching recipes.");
+    }
+});
+
+//*** FINDING RECIPES
+//*** "On hand" here counts only batches that aren't used up or past their expiration date.
+
+// Per recipe: how many of its ingredients are short, and which ones.
+// Shared by /recipes/cookable and /recipes/almost.
+const SHORTAGE_SQL =
+    `WITH stock AS (
+         SELECT ingredient_id, SUM(quantity) AS qty
+           FROM inventory_item
+          WHERE quantity > 0
+            AND (expiration_date IS NULL OR expiration_date >= CURRENT_DATE)
+          GROUP BY ingredient_id
+     ),
+     need AS (
+         SELECT ri.recipe_id,
+                COUNT(*) AS ingredient_count,
+                SUM(ri.quantity > COALESCE(s.qty, 0)) AS missing_count,
+                GROUP_CONCAT(
+                    CASE WHEN ri.quantity > COALESCE(s.qty, 0)
+                         THEN CONCAT(i.name, ' (need ',
+                                     ROUND(ri.quantity - COALESCE(s.qty, 0), 2), ' ', i.base_unit, ')')
+                    END
+                    ORDER BY i.name SEPARATOR ', ') AS missing
+           FROM recipe_ingredient ri
+           JOIN ingredient i  ON i.id = ri.ingredient_id
+           LEFT JOIN stock s  ON s.ingredient_id = ri.ingredient_id
+          GROUP BY ri.recipe_id
+     )`;
+
+// GET /api/recipes/cookable  recipes you can make right now with what's on hand
+router.get("/recipes/cookable", async (req, res) => {
+    try {
+        const [result, fields] = await pool.execute(
+            `${SHORTAGE_SQL}
+             SELECT r.id, r.title, r.servings,
+                    r.prep_minutes + r.cook_minutes AS total_minutes,
+                    c.cost_per_serving, n.ingredient_count
+               FROM recipe r
+               JOIN need n               ON n.recipe_id = r.id
+               LEFT JOIN v_recipe_cost c ON c.recipe_id = r.id
+              WHERE n.missing_count = 0
+              ORDER BY r.title`);
+
+        console.log("Cookable recipes listed:", result.length);
+        res.send(makePage(makeTable("Recipes you can cook now", result, fields)));
+    } catch (err) {
+        console.error("SQL Error in GET /recipes/cookable:", err);
+        errorPage(res, 500, "An error occurred while finding cookable recipes.");
+    }
+});
+
+// GET /api/recipes/almost  recipes missing only 1 or 2 ingredients (?max_missing=1 for just one)
+router.get("/recipes/almost", async (req, res) => {
+    const maxMissing = req.query.max_missing ?? 2;
+    if (!isId(maxMissing)) return errorPage(res, 400, "max_missing must be a whole number above 0.");
+
+    try {
+        const [result, fields] = await pool.execute(
+            `${SHORTAGE_SQL}
+             SELECT r.id, r.title,
+                    r.prep_minutes + r.cook_minutes AS total_minutes,
+                    c.cost_per_serving, n.missing_count, n.missing
+               FROM recipe r
+               JOIN need n               ON n.recipe_id = r.id
+               LEFT JOIN v_recipe_cost c ON c.recipe_id = r.id
+              WHERE n.missing_count BETWEEN 1 AND ?
+              ORDER BY n.missing_count, r.title`, [String(maxMissing)]);
+
+        console.log("Almost-cookable recipes listed:", result.length);
+        res.send(makePage(makeTable("Almost there", result, fields)));
+    } catch (err) {
+        console.error("SQL Error in GET /recipes/almost:", err);
+        errorPage(res, 500, "An error occurred while finding almost-cookable recipes.");
+    }
+});
+
+// GET /api/recipes/use-it-up?days=7  recipes that use ingredients expiring within N days (default 7)
+router.get("/recipes/use-it-up", async (req, res) => {
+    const days = req.query.days ?? 7;
+    if (!isId(days)) return errorPage(res, 400, "days must be a whole number above 0.");
+
+    try {
+        const [result, fields] = await pool.execute(
+            `WITH expiring AS (
+                 SELECT ingredient_id, MIN(expiration_date) AS expires
+                   FROM inventory_item
+                  WHERE quantity > 0
+                    AND expiration_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL ? DAY
+                  GROUP BY ingredient_id
+             )
+             SELECT r.id, r.title,
+                    r.prep_minutes + r.cook_minutes AS total_minutes,
+                    COUNT(*) AS expiring_count,
+                    GROUP_CONCAT(CONCAT(i.name, ' (', e.expires, ')')
+                                 ORDER BY e.expires, i.name SEPARATOR ', ') AS uses_expiring,
+                    DATE_FORMAT(MIN(e.expires), '%Y-%m-%d') AS soonest
+               FROM recipe r
+               JOIN recipe_ingredient ri ON ri.recipe_id = r.id
+               JOIN expiring e           ON e.ingredient_id = ri.ingredient_id
+               JOIN ingredient i         ON i.id = ri.ingredient_id
+              GROUP BY r.id, r.title, r.prep_minutes, r.cook_minutes
+              ORDER BY expiring_count DESC, soonest, r.title`, [String(days)]);
+
+        console.log("Use-it-up recipes listed for", days, "days:", result.length);
+        res.send(makePage(makeTable("Use it up (ingredients expiring within " + days + " days)", result, fields)));
+    } catch (err) {
+        console.error("SQL Error in GET /recipes/use-it-up:", err);
+        errorPage(res, 500, "An error occurred while finding use-it-up recipes.");
     }
 });
 

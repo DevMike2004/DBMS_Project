@@ -78,9 +78,9 @@ Build each page and connect it to the endpoints listed beside it.
 - [X] `DELETE /api/recipes/:id`: delete a recipe
 
 **Finding recipes**
-- [ ] `GET /api/recipes/cookable`: recipes you can make right now
-- [ ] `GET /api/recipes/almost`: recipes missing only 1 or 2 ingredients
-- [ ] `GET /api/recipes/use-it-up`: recipes that use ingredients expiring soon
+- [X] `GET /api/recipes/cookable`: recipes you can make right now
+- [X] `GET /api/recipes/almost`: recipes missing only 1 or 2 ingredients
+- [X] `GET /api/recipes/use-it-up`: recipes that use ingredients expiring soon
 
 **Cooking**
 - [ ] `POST /api/recipes/:id/cook`: cook a recipe using the `cook_recipe` procedure (fails without changes if anything is short)
