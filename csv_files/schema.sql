@@ -52,7 +52,8 @@ CREATE TABLE inventory_item (
     id               INT AUTO_INCREMENT PRIMARY KEY,
     ingredient_id    INT NOT NULL,
     location_id      INT NOT NULL,
-    quantity         DECIMAL(10,2) NOT NULL,
+    quantity         DECIMAL(10,2) NOT NULL,             -- amount left; cooking lowers it
+    purchased_quantity DECIMAL(10,2) NULL,               -- amount bought; set by trigger below
     purchase_date    DATE NOT NULL DEFAULT (CURRENT_DATE),
     expiration_date  DATE NULL,                        -- NULL = doesn't expire
     unit_cost        DECIMAL(10,4) NULL,               -- price paid per base unit
@@ -67,6 +68,14 @@ CREATE TABLE inventory_item (
 
 CREATE INDEX idx_inventory_expiration ON inventory_item (expiration_date);
 CREATE INDEX idx_inventory_ingredient_qty ON inventory_item (ingredient_id, quantity);
+
+-- Remember how much was bought, so spending reports still work after the
+-- batch is used up. Fills in purchased_quantity when an insert leaves it out
+-- (LOAD DATA and the pantry routes both rely on this).
+CREATE TRIGGER trg_inventory_purchased_qty
+BEFORE INSERT ON inventory_item
+FOR EACH ROW
+SET NEW.purchased_quantity = COALESCE(NEW.purchased_quantity, NEW.quantity);
 
 -- -------------------------------------------------------------
 -- Recipes

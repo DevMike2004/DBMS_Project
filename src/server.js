@@ -67,6 +67,8 @@ app.get("/:page.html", async (req, res) => {
 
 //*** API ROUTES
 app.use('/api', require('./recipe'));        // Backend B: tags and recipes
+app.use('/api', require('./cooking'));       // Backend B: cooking and cook log
+app.use('/api', require('./reports'));       // Backend B: reports
 // app.use('/api', require('./pantry'));     // Backend A: add here when ready
 
 // Unknown API route

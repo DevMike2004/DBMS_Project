@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -30,7 +30,6 @@
                 padding: 10px;
                 font-size: 15px;
                 border: 1px solid #999;
-                border-radius: 6px;
                 background-color: #fff;
             }
 
@@ -48,7 +47,6 @@
             padding: 11px 20px;
             font-size: 16px;
             border: 1px solid #333;
-            border-radius: 6px;
             cursor: pointer;
             background-color: #333;
             color: #fff;
@@ -123,315 +121,343 @@
             <button type="button" id="new-recipe" class="action-button secondary">New Recipe</button>
         </form>
 
+        <p id="editor-message" class="message"></p>
+
         <div id="results">
             <p class="message">Enter a recipe ID to edit, or click "New Recipe" to create one.</p>
         </div>
     </main>
 
     <script>
-        async function fetchPage(url) {
-            const res = await fetch(url);
+        const LABEL_STYLE = "display:flex;flex-direction:column;text-align:left;font-size:14px;color:#333;gap:4px;";
+        const INPUT_STYLE = "padding:10px;font-size:15px;border:1px solid #999;background-color:#fff;";
+
+        // All ingredients from GET /api/ingredients (Backend A, JSON). null if that route isn't available,
+        // in which case each ingredient row asks for the ingredient's id number instead.
+        let allIngredients = null;
+        let allTags = [];
+
+        async function fetchPage(url, options) {
+            const res = await fetch(url, options);
             const html = await res.text();
             const doc = new DOMParser().parseFromString(html, "text/html");
-            return { ok: res.ok, doc: doc };
+            return { ok: res.ok, doc: doc, url: res.url };
         }
 
-        // Fill the Tag dropdown from GET /api/tags
-        async function loadTags() {
+        // Turn an API table (one heading row, then one row per record) into objects
+        function tableToObjects(table) {
+            if (!table) return [];
+            const rows = Array.from(table.querySelectorAll("tr"));
+            const keys = Array.from(rows[0].querySelectorAll("th")).map(th => th.textContent.toLowerCase());
+            return rows.slice(1)
+                .map(row => Array.from(row.querySelectorAll("td")))
+                .filter(cells => cells.length === keys.length)   // skips the "No results" row
+                .map(cells => Object.fromEntries(keys.map((k, i) => [k, cells[i].textContent])));
+        }
+
+        function apiError(doc, fallback) {
+            const p = doc.querySelector("main p, p");
+            return p ? p.textContent : fallback;
+        }
+
+        function showMessage(text, isError) {
+            const msg = document.getElementById("editor-message");
+            msg.className = isError ? "error" : "message";
+            msg.textContent = text;
+        }
+
+        async function loadLookups() {
             try {
                 const { ok, doc } = await fetchPage("/api/tags");
-                if (!ok) return;
-                const select = document.getElementById("tag-select");
-                if (!select) return;
-                const rows = doc.querySelectorAll("table tr");
-                rows.forEach((row, i) => {
-                    const cells = row.querySelectorAll("td");
-                    if (i === 0 || cells.length < 2) return;
-                    const option = document.createElement("option");
-                    option.value = cells[0].textContent;
-                    option.textContent = cells[1].textContent;
-                    select.appendChild(option);
-                });
+                if (ok) allTags = tableToObjects(doc.querySelector("table"));
             } catch (err) {
                 console.error("Could not load tags:", err);
             }
+            try {
+                const res = await fetch("/api/ingredients");
+                const data = res.ok ? await res.json() : null;
+                allIngredients = Array.isArray(data) ? data : null;
+            } catch (err) {
+                allIngredients = null;   // route not available yet
+            }
         }
 
-        // Show recipe fields from GET /api/recipes/:id
-        async function loadRecipe() {
-            const id = document.getElementById("recipe-id").value;
-            const results = document.getElementById("results");
+        function makeField(labelText, input) {
+            const label = document.createElement("label");
+            label.style.cssText = LABEL_STYLE;
+            label.textContent = labelText;
+            input.style.cssText = INPUT_STYLE;
+            label.appendChild(input);
+            return label;
+        }
 
-            if (!id) {
-                results.innerHTML = '<p class="error">Please enter a recipe ID.</p>';
-                return;
+        function makeInput(type, name, value, extra) {
+            const input = document.createElement(type === "textarea" ? "textarea" : "input");
+            if (type !== "textarea") input.type = type;
+            input.name = name;
+            input.value = value ?? "";
+            Object.assign(input, extra || {});
+            return input;
+        }
+
+        // One ingredient line: ingredient, quantity, unit, Remove
+        function addIngredientRow(list, ing) {
+            const row = document.createElement("div");
+            row.className = "ingredient-row";
+            row.style.cssText = "display:flex;gap:8px;align-items:center;";
+
+            let picker;
+            const unit = document.createElement("span");
+            unit.style.cssText = "width:40px;text-align:left;color:#333;";
+
+            if (allIngredients) {
+                picker = document.createElement("select");
+                picker.innerHTML = '<option value="">Choose ingredient</option>';
+                allIngredients.forEach(item => {
+                    const opt = document.createElement("option");
+                    opt.value = item.id;
+                    opt.textContent = item.name;
+                    opt.dataset.unit = item.base_unit;
+                    picker.appendChild(opt);
+                });
+                picker.value = ing ? ing.ingredient_id : "";
+                const showUnit = () => {
+                    const opt = picker.selectedOptions[0];
+                    unit.textContent = opt && opt.dataset.unit ? opt.dataset.unit : "";
+                };
+                picker.addEventListener("change", showUnit);
+                showUnit();
+            } else {
+                picker = makeInput("number", "", ing ? ing.ingredient_id : "", { min: 1, step: 1, placeholder: "Ingredient ID" });
+                unit.textContent = ing ? ing.unit : "";
+                if (ing) picker.title = ing.ingredient;
             }
+            picker.className = "ing-id";
+            picker.style.cssText = INPUT_STYLE + "flex:1;";
 
+            const qty = makeInput("number", "", ing ? ing.quantity : "", { min: 0.01, step: 0.01, placeholder: "Qty" });
+            qty.className = "ing-qty";
+            qty.style.cssText = INPUT_STYLE + "width:90px;";
+
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.textContent = "Remove";
+            remove.className = "action-button secondary";
+            remove.addEventListener("click", () => row.remove());
+
+            row.append(picker, qty, unit, remove);
+            list.appendChild(row);
+        }
+
+        // Build the editor form. recipe is null for a new recipe.
+        function buildForm(recipe, ingredients, tagIds) {
+            const results = document.getElementById("results");
+            results.innerHTML = "";
+
+            const form = document.createElement("form");
+            form.id = "editor-form";
+            form.style.cssText = "display:flex;flex-direction:column;gap:12px;max-width:560px;margin:0 auto;";
+
+            const r = recipe || {};
+            form.appendChild(makeField("Title", makeInput("text", "title", r.title, { placeholder: "Recipe title", required: true })));
+            form.appendChild(makeField("Description", makeInput("textarea", "description", r.description, { placeholder: "Brief description" })));
+            form.appendChild(makeField("Servings", makeInput("number", "servings", r.servings || 1, { min: 1, step: 1, required: true })));
+            form.appendChild(makeField("Prep Time (minutes)", makeInput("number", "prep_minutes", r.prep_minutes || 0, { min: 0, step: 1 })));
+            form.appendChild(makeField("Cook Time (minutes)", makeInput("number", "cook_minutes", r.cook_minutes || 0, { min: 0, step: 1 })));
+            form.appendChild(makeField("Instructions", makeInput("textarea", "instructions", r.instructions, { placeholder: "Step-by-step instructions" })));
+
+            // Ingredients
+            const ingSection = document.createElement("div");
+            ingSection.className = "editor-section";
+            ingSection.innerHTML = "<h3>Ingredients</h3>";
+            if (!allIngredients) {
+                const note = document.createElement("p");
+                note.className = "message";
+                note.textContent = "The ingredient list isn't available, so enter each ingredient's ID number. Quantities are in the ingredient's unit (g, ml or each).";
+                ingSection.appendChild(note);
+            }
+            const list = document.createElement("div");
+            list.id = "ingredient-list";
+            list.style.cssText = "display:flex;flex-direction:column;gap:8px;";
+            ingSection.appendChild(list);
+            (ingredients.length ? ingredients : [null]).forEach(ing => addIngredientRow(list, ing));
+
+            const addBtn = document.createElement("button");
+            addBtn.type = "button";
+            addBtn.textContent = "Add Ingredient";
+            addBtn.className = "action-button secondary";
+            addBtn.style.marginTop = "8px";
+            addBtn.addEventListener("click", () => addIngredientRow(list, null));
+            ingSection.appendChild(addBtn);
+            form.appendChild(ingSection);
+
+            // Tags (multi-select)
+            const tagSection = document.createElement("div");
+            tagSection.className = "editor-section";
+            tagSection.innerHTML = "<h3>Tags</h3>";
+            const tagSelect = document.createElement("select");
+            tagSelect.id = "tag-select";
+            tagSelect.multiple = true;
+            tagSelect.size = Math.min(Math.max(allTags.length, 3), 8);
+            tagSelect.style.cssText = INPUT_STYLE + "width:300px;";
+            allTags.forEach(tag => {
+                const opt = document.createElement("option");
+                opt.value = tag.id;
+                opt.textContent = tag.name;
+                opt.selected = tagIds.includes(String(tag.id));
+                tagSelect.appendChild(opt);
+            });
+            tagSection.appendChild(tagSelect);
+            form.appendChild(tagSection);
+
+            const buttons = document.createElement("div");
+            buttons.style.cssText = "display:flex;gap:12px;justify-content:center;";
+            const saveBtn = document.createElement("button");
+            saveBtn.type = "submit";
+            saveBtn.textContent = recipe ? "Save Changes" : "Create Recipe";
+            saveBtn.className = "action-button";
+            buttons.appendChild(saveBtn);
+
+            if (recipe) {
+                const deleteBtn = document.createElement("button");
+                deleteBtn.type = "button";
+                deleteBtn.textContent = "Delete Recipe";
+                deleteBtn.className = "action-button delete";
+                deleteBtn.addEventListener("click", () => deleteRecipe(recipe.id));
+                buttons.appendChild(deleteBtn);
+            }
+            form.appendChild(buttons);
+
+            form.addEventListener("submit", e => {
+                e.preventDefault();
+                saveRecipe(form, recipe ? recipe.id : null);
+            });
+
+            results.appendChild(form);
+        }
+
+        // GET /api/recipes/:id, then fill the form
+        async function loadRecipe(id) {
+            const results = document.getElementById("results");
+            showMessage("", false);
             results.innerHTML = '<p class="message">Loading recipe...</p>';
 
             try {
                 const { ok, doc } = await fetchPage("/api/recipes/" + encodeURIComponent(id));
                 if (!ok) {
-                    const msg = doc.querySelector("main p, p");
                     results.innerHTML = "";
-                    const p = document.createElement("p");
-                    p.className = "error";
-                    p.textContent = msg ? msg.textContent : "Could not load recipe.";
-                    results.appendChild(p);
+                    showMessage(apiError(doc, "Could not load recipe."), true);
                     return;
                 }
-
-                results.innerHTML = "";
-
-                // Extract the recipe table from the API response
-                const table = doc.querySelector("table");
-                let recipeData = {};
-
-                if (table) {
-                    const rows = table.querySelectorAll("tr");
-                    rows.forEach((row, i) => {
-                        if (i === 0) return; // skip header
-                        const cells = row.querySelectorAll("td");
-                        if (cells.length >= 2) {
-                            const key = cells[0].textContent.toLowerCase().replace(/\s+/g, '_');
-                            const value = cells[1].textContent;
-                            recipeData[key] = value;
-                        }
-                    });
-                }
-
-                // the editor form
-                const form = document.createElement("form");
-                form.id = "editor-form";
-                form.style.display = "flex";
-                form.style.flexDirection = "column";
-                form.style.gap = "12px";
-                form.style.maxWidth = "500px";
-
-                // Title
-                const titleLabel = document.createElement("label");
-                titleLabel.textContent = "Title";
-                titleLabel.style.cssText = "display:flex;flex-direction:column;font-size:14px;color:#333;gap:4px;";
-                const titleInput = document.createElement("input");
-                titleInput.type = "text";
-                titleInput.name = "title";
-                titleInput.value = recipeData.title || "";
-                titleInput.placeholder = "Recipe title";
-                titleLabel.appendChild(titleInput);
-                form.appendChild(titleLabel);
-
-                // Description
-                const descLabel = document.createElement("label");
-                descLabel.textContent = "Description";
-                descLabel.style.cssText = "display:flex;flex-direction:column;font-size:14px;color:#333;gap:4px;";
-                const descInput = document.createElement("textarea");
-                descInput.name = "description";
-                descInput.value = recipeData.description || "";
-                descInput.placeholder = "Brief description";
-                descLabel.appendChild(descInput);
-                form.appendChild(descLabel);
-
-                // Servings
-                const servingsLabel = document.createElement("label");
-                servingsLabel.textContent = "Servings";
-                servingsLabel.style.cssText = "display:flex;flex-direction:column;font-size:14px;color:#333;gap:4px;";
-                const servingsInput = document.createElement("input");
-                servingsInput.type = "number";
-                servingsInput.name = "servings";
-                servingsInput.value = recipeData.servings || "";
-                servingsInput.min = "1";
-                servingsLabel.appendChild(servingsInput);
-                form.appendChild(servingsLabel);
-
-                // Prep time
-                const prepLabel = document.createElement("label");
-                prepLabel.textContent = "Prep Time (minutes)";
-                prepLabel.style.cssText = "display:flex;flex-direction:column;font-size:14px;color:#333;gap:4px;";
-                const prepInput = document.createElement("input");
-                prepInput.type = "number";
-                prepInput.name = "prep_minutes";
-                prepInput.value = recipeData.prep_minutes || "";
-                prepInput.min = "0";
-                prepLabel.appendChild(prepInput);
-                form.appendChild(prepLabel);
-
-                // Cook time
-                const cookLabel = document.createElement("label");
-                cookLabel.textContent = "Cook Time (minutes)";
-                cookLabel.style.cssText = "display:flex;flex-direction:column;font-size:14px;color:#333;gap:4px;";
-                const cookTimeInput = document.createElement("input");
-                cookTimeInput.type = "number";
-                cookTimeInput.name = "cook_minutes";
-                cookTimeInput.value = recipeData.cook_minutes || "";
-                cookTimeInput.min = "0";
-                cookLabel.appendChild(cookTimeInput);
-                form.appendChild(cookLabel);
-
-                // Instructions
-                const instrLabel = document.createElement("label");
-                instrLabel.textContent = "Instructions";
-                instrLabel.style.cssText = "display:flex;flex-direction:column;font-size:14px;color:#333;gap:4px;";
-                const instrInput = document.createElement("textarea");
-                instrInput.name = "instructions";
-                instrInput.value = recipeData.instructions || "";
-                instrInput.placeholder = "Step-by-step instructions";
-                instrLabel.appendChild(instrInput);
-                form.appendChild(instrLabel);
-
-                // Tags (multi-select)
-                const tagSection = document.createElement("div");
-                tagSection.className = "editor-section";
-                const tagHeading = document.createElement("h3");
-                tagHeading.textContent = "Tags";
-                tagSection.appendChild(tagHeading);
-
-                const tagSelect = document.createElement("select");
-                tagSelect.id = "tag-select";
-                tagSelect.multiple = true;
-                tagSelect.size = 5;
-                tagSelect.style.cssText = "padding:10px;font-size:15px;border:1px solid #999;border-radius:6px;background-color:#fff;width:300px;";
-                tagSection.appendChild(tagSelect);
-                form.appendChild(tagSection);
-
-                // Save button
-                const saveBtn = document.createElement("button");
-                saveBtn.type = "submit";
-                saveBtn.textContent = "Save Recipe";
-                saveBtn.className = "action-button";
-                form.appendChild(saveBtn);
-
-                // Delete button only apearing when editing existing recipe
-                if (recipeData.title) {
-                    const deleteBtn = document.createElement("button");
-                    deleteBtn.type = "button";
-                    deleteBtn.textContent = "Delete Recipe";
-                    deleteBtn.className = "action-button delete";
-                    deleteBtn.addEventListener("click", () => deleteRecipe(id));
-                    form.appendChild(deleteBtn);
-                }
-
-                results.appendChild(form);
-
-                // Load tags into the select
-                loadTags();
-
-                // Pre-select tags if they exist in the recipe data
-                if (recipeData.tag) {
-                    const tags = recipeData.tag.split(",").map(t => t.trim());
-                    Array.from(tagSelect.options).forEach(opt => {
-                        if (tags.includes(opt.textContent)) {
-                            opt.selected = true;
-                        }
-                    });
-                }
-
+                // The page has three tables in order: Recipe, Ingredients, Tags
+                const tables = doc.querySelectorAll("table");
+                const recipe = tableToObjects(tables[0])[0];
+                const ingredients = tableToObjects(tables[1]);
+                const tagIds = tableToObjects(tables[2]).map(t => String(t.id));
+                buildForm(recipe, ingredients, tagIds);
             } catch (err) {
                 console.error("Could not load recipe:", err);
                 results.innerHTML = '<p class="error">Could not reach the server.</p>';
             }
         }
 
-        // Handle form submission (save new or update existing)
-        document.getElementById("editor-form")?.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const msg = document.getElementById("editor-message");
-            msg.textContent = "";
-            msg.className = "message";
+        // POST /api/recipes (new) or PUT /api/recipes/:id (edit)
+        async function saveRecipe(form, id) {
+            const fd = new FormData(form);
+            const ingredients = Array.from(form.querySelectorAll(".ingredient-row"))
+                .map(row => ({
+                    ingredient_id: row.querySelector(".ing-id").value,
+                    quantity: row.querySelector(".ing-qty").value
+                }))
+                .filter(i => i.ingredient_id !== "" || i.quantity !== "");   // ignore empty rows
 
-            const form = e.target;
-            const formData = new FormData(form);
             const data = {
-                title: formData.get("title"),
-                description: formData.get("description"),
-                servings: formData.get("servings"),
-                prep_minutes: formData.get("prep_minutes"),
-                cook_minutes: formData.get("cook_minutes"),
-                instructions: formData.get("instructions"),
+                title: fd.get("title"),
+                description: fd.get("description"),
+                servings: fd.get("servings"),
+                prep_minutes: fd.get("prep_minutes"),
+                cook_minutes: fd.get("cook_minutes"),
+                instructions: fd.get("instructions"),
+                ingredients: ingredients,
+                tag_ids: Array.from(form.querySelector("#tag-select").selectedOptions).map(o => o.value)
             };
 
-            // Collect selected tags
-            const tagSelect = document.getElementById("tag-select");
-            if (tagSelect) {
-                data.tag_id = Array.from(tagSelect.selectedOptions).map(opt => opt.value);
-            }
-
-            const id = document.getElementById("recipe-id").value;
-
             try {
-                let res;
-                if (id) {
-                    // Update existing
-                    res = await fetch("/api/recipes/" + encodeURIComponent(id), {
-                        method: "PUT",
+                const { ok, doc, url } = await fetchPage(
+                    id ? "/api/recipes/" + encodeURIComponent(id) : "/api/recipes",
+                    {
+                        method: id ? "PUT" : "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(data)
                     });
-                } else {
-                    // Create new
-                    res = await fetch("/api/recipes", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(data)
-                    });
-                }
 
-                const html = await res.text();
-                const doc = new DOMParser().parseFromString(html, "text/html");
-
-                if (!res.ok) {
-                    const errMsg = doc.querySelector("main p, p");
-                    msg.className = "error";
-                    msg.textContent = errMsg ? errMsg.textContent : "Save failed.";
+                if (!ok) {
+                    showMessage(apiError(doc, "Save failed."), true);
                     return;
                 }
 
-                msg.className = "message";
-                msg.textContent = "Recipe saved successfully!";
+                if (id) {
+                    showMessage("Recipe saved.", false);
+                } else {
+                    // A new recipe redirects to /api/recipes/<new id>
+                    const newId = (url.match(/\/recipes\/(\d+)/) || [])[1];
+                    if (newId) {
+                        document.getElementById("recipe-id").value = newId;
+                        await loadRecipe(newId);
+                        showMessage("Recipe created with ID " + newId + ".", false);
+                    } else {
+                        showMessage("Recipe created.", false);
+                    }
+                }
             } catch (err) {
                 console.error("Save failed:", err);
-                msg.className = "error";
-                msg.textContent = "Could not reach the server.";
+                showMessage("Could not reach the server.", true);
             }
-        });
+        }
 
-        // Delete a recipe
+        // DELETE /api/recipes/:id
         async function deleteRecipe(id) {
             if (!confirm("Are you sure you want to delete this recipe?")) return;
 
             try {
-                const res = await fetch("/api/recipes/" + encodeURIComponent(id), {
-                    method: "DELETE"
-                });
-                const html = await res.text();
-                const doc = new DOMParser().parseFromString(html, "text/html");
-
-                if (!res.ok) {
-                    const errMsg = doc.querySelector("main p, p");
-                    alert(errMsg ? errMsg.textContent : "Delete failed.");
+                const { ok, doc } = await fetchPage("/api/recipes/" + encodeURIComponent(id), { method: "DELETE" });
+                if (!ok) {
+                    showMessage(apiError(doc, "Delete failed."), true);
                     return;
                 }
-
-                alert("Recipe deleted successfully!");
                 document.getElementById("recipe-id").value = "";
-                document.getElementById("results").innerHTML = '<p class="message">Recipe deleted. Enter a new ID or create a new recipe.</p>';
+                document.getElementById("results").innerHTML =
+                    '<p class="message">Enter a recipe ID to edit, or click "New Recipe" to create one.</p>';
+                showMessage("Recipe " + id + " deleted.", false);
             } catch (err) {
                 console.error("Delete failed:", err);
-                alert("Could not reach the server.");
+                showMessage("Could not reach the server.", true);
             }
         }
 
-        // Load recipe when form submitted
         document.getElementById("filters").addEventListener("submit", e => {
             e.preventDefault();
-            loadRecipe();
+            const id = document.getElementById("recipe-id").value;
+            if (!id) {
+                showMessage("Please enter a recipe ID.", true);
+                return;
+            }
+            loadRecipe(id);
         });
 
-        // New recipe button clears the ID and shows empty form
         document.getElementById("new-recipe").addEventListener("click", () => {
             document.getElementById("recipe-id").value = "";
-            document.getElementById("results").innerHTML = '<p class="message">Enter a title and details below to create a new recipe.</p>';
-            // Re-trigger loadRecipe with empty ID to show blank form
-            setTimeout(() => loadRecipe(), 10);
+            showMessage("", false);
+            buildForm(null, [], []);
+        });
+
+        // Load tags and ingredients first; open a recipe straight away for recipe-editor.html?id=3
+        loadLookups().then(() => {
+            const id = new URLSearchParams(location.search).get("id");
+            if (id) {
+                document.getElementById("recipe-id").value = id;
+                loadRecipe(id);
+            }
         });
     </script>
 </body>

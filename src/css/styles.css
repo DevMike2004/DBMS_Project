@@ -22,10 +22,10 @@
             background-color: #04AA6D;
             color: white;
         }
-/* Gray page with a Home button at the top (used by every page except the homepage) */
+/* Cream page with a Home button at the top (used by every page except the homepage) */
 body.site-page {
     margin: 0;
-    background-color: #d3d3d3;
+    background-color: #f8f3e6;
     font-family: Arial, sans-serif;
 }
 
@@ -40,7 +40,6 @@ body.site-page {
     background-color: #333;
     color: #fff;
     text-decoration: none;
-    border-radius: 6px;
     font-size: 16px;
 }
 

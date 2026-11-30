@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -29,7 +29,6 @@
                 padding: 10px;
                 font-size: 15px;
                 border: 1px solid #999;
-                border-radius: 6px;
                 background-color: #fff;
             }
 
@@ -41,7 +40,6 @@
             padding: 11px 20px;
             font-size: 16px;
             border: 1px solid #333;
-            border-radius: 6px;
             cursor: pointer;
             background-color: #333;
             color: #fff;
@@ -106,6 +104,8 @@
             <button type="submit" class="action-button">Load</button>
         </form>
 
+        <p id="cook-message" class="message"></p>
+
         <div id="results"><p class="message">Enter a recipe ID to view details.</p></div>
     </main>
 
@@ -143,17 +143,13 @@
                 results.innerHTML = "";
 
                 // Extract the recipe table from the API response
-                const table = doc.querySelector("table");
-                if (table) {
-                    results.appendChild(table);
+                const main = doc.querySelector("main");
+                if (main && main.querySelector("table")) {
+                    // Recipe, Ingredients and Tags, each with its heading
+                    Array.from(main.children).forEach(el => results.appendChild(el));
                 } else {
-                    // Fallback: show the parsed content
-                    const main = doc.querySelector("main");
-                    if (main) {
-                        results.appendChild(main.cloneNode(true));
-                    } else {
-                        results.innerHTML = '<p class="error">No recipe data found.</p>';
-                    }
+                    results.innerHTML = '<p class="error">No recipe data found.</p>';
+                    return;
                 }
 
                 // Cook button
@@ -190,7 +186,9 @@
                 }
 
                 msg.className = "message";
-                msg.textContent = "Recipe cooked successfully!";
+                msg.textContent = "Recipe cooked successfully! On-hand amounts are updated below.";
+                document.getElementById("recipe-id").value = id;
+                await loadRecipe();
             } catch (err) {
                 console.error("Cook failed:", err);
                 msg.className = "error";
@@ -200,8 +198,16 @@
 
         document.getElementById("filters").addEventListener("submit", e => {
             e.preventDefault();
+            document.getElementById("cook-message").textContent = "";
             loadRecipe();
         });
+
+        // Open a recipe straight away for recipe-detail.html?id=3 (used by the browser and homepage links)
+        const startId = new URLSearchParams(location.search).get("id");
+        if (startId) {
+            document.getElementById("recipe-id").value = startId;
+            loadRecipe();
+        }
     </script>
 </body>
 </html>

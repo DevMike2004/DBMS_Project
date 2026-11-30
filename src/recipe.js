@@ -93,7 +93,7 @@ async function recipeTables(id) {
     if (recipe.length === 0) return null;
 
     const [ingredients, ingFields] = await pool.execute(
-        `SELECT i.name AS ingredient, ri.quantity, i.base_unit AS unit,
+        `SELECT ri.ingredient_id, i.name AS ingredient, ri.quantity, i.base_unit AS unit,
                 COALESCE(s.total_qty, 0) AS on_hand,
                 ROUND(ri.quantity * i.avg_price_per_unit, 2) AS est_cost
            FROM recipe_ingredient ri
