@@ -83,10 +83,10 @@ Build each page and connect it to the endpoints listed beside it.
 - [X] `GET /api/recipes/use-it-up`: recipes that use ingredients expiring soon
 
 **Cooking**
-- [ ] `POST /api/recipes/:id/cook`: cook a recipe using the `cook_recipe` procedure (fails without changes if anything is short)
-- [ ] `GET /api/cook-log`: recently cooked recipes
+- [X] `POST /api/recipes/:id/cook`: cook a recipe using the `cook_recipe` procedure (fails without changes if anything is short)
+- [X] `GET /api/cook-log`: recently cooked recipes
 
 **Reports**
-- [ ] `GET /api/reports/most-cooked`: recipes ranked by times cooked
-- [ ] `GET /api/reports/spending`: spending per month
-- [ ] `GET /api/reports/price-history/:ingredientId`: price of each purchase over time
+- [X] `GET /api/reports/most-cooked`: recipes ranked by times cooked
+- [X] `GET /api/reports/spending`: spending per month
+- [X] `GET /api/reports/price-history/:ingredientId`: price of each purchase over time
