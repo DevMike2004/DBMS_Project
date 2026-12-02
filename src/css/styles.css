@@ -451,6 +451,77 @@ body.home-page {
     color: var(--text);
 }
 
+/* The whole editor form: one column, centered */
+.editor-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 560px;
+    margin: 0 auto;
+}
+
+/* Each field: label text above its input */
+.editor-field {
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    font-size: 14px;
+    color: var(--text);
+    gap: 4px;
+}
+
+/* Inputs, dropdowns and text boxes in the editor */
+.editor-field input,
+.editor-field textarea,
+.editor-input {
+    padding: 10px;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+}
+
+/* Ingredient rows: [ingredient dropdown] [quantity] [unit] [Remove] */
+.ingredient-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ingredient-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.ingredient-row .ing-id {
+    flex: 1;
+}
+
+.ingredient-row .ing-qty {
+    width: 90px;
+}
+
+.ing-unit {
+    width: 40px;
+    text-align: left;
+    color: var(--text);
+}
+
+.add-ingredient {
+    margin-top: 8px;
+}
+
+.tag-select {
+    width: 300px;
+}
+
+/* Save / Delete buttons at the bottom */
+.editor-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
 
 /* ---------------------------------------------------------------------
    12. Login page
