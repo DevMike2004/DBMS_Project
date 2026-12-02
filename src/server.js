@@ -94,13 +94,40 @@ app.get("/:page.html", async (req, res) => {
 app.use('/api', require('./recipe'));        // Backend B: tags and recipes
 app.use('/api', require('./cooking'));       // Backend B: cooking and cook log
 app.use('/api', require('./reports'));       // Backend B: reports
-// app.use('/api', require('./pantry'));     // Backend A: add here when ready
+
+// Backend A: pantry lookups, ingredients, inventory, and shopping (these return JSON)
+app.use('/api', require('./routes/lookups'));
+app.use('/api/ingredients', require('./routes/ingredients'));
+app.use('/api/inventory', require('./routes/inventory'));
+app.use('/api/shopping-list', require('./routes/shopping'));
 
 // Unknown API route
 app.use('/api', (req, res) => errorPage(res, 404, "No such API route: " + req.method + " " + req.originalUrl));
 
 // Anything else
 app.use((req, res) => res.status(404).send("<html><body><h1>404 Not Found</h1><a href=/>Main Menu</a></body></html>"));
+
+// Errors passed on with next(err) by the Backend A routes, as JSON { "error": "message" }
+app.use((err, req, res, next) => {
+    if (err.type === 'entity.parse.failed') {
+        return res.status(400).json({ error: 'Invalid JSON body' });
+    }
+    if (err.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({ error: 'A value already exists' });
+    }
+    if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+        return res.status(400).json({ error: 'Referenced record does not exist' });
+    }
+    if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+        return res.status(409).json({ error: 'Cannot delete a referenced record' });
+    }
+    if (err.code === 'ER_CHECK_CONSTRAINT_VIOLATED' || err.code === 'ER_DATA_TOO_LONG') {
+        return res.status(400).json({ error: 'Value violates database constraints' });
+    }
+
+    console.error('API error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+});
 
 app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
@@ -111,4 +138,3 @@ process.on('SIGINT', async () => {
     await pool.end();
     process.exit(0);
 });
-

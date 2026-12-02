@@ -7,7 +7,8 @@ const config = {
     database: "kitchen",
     waitForConnections: true, 
     connectionLimit: 10,
-    queueLimit: 0
+    queueLimit: 0,
+    dataStrings: true,
 }
 
 const pool = sql.createPool(config);
