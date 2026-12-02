@@ -1,11 +1,13 @@
 //*** server.js — main entry point. Run with:  node server.js   (from the src folder or anywhere)
 //***
-//***   /                 -> homepage.html
-//***   /<page>.html      -> that page from src/ (placeholder.html if it isn't built yet)
+//***   /                 -> login.html, or homepage.html once logged in
+//***   /<page>.html      -> that page from src/ (placeholder.html if it isn't built yet)   [login required]
 //***   /css/...          -> stylesheets
-//***   /api/...          -> API routes (recipe.js; add pantry/shopping routes the same way)
+//***   /api/...          -> API routes (recipe.js; add pantry/shopping routes the same way) [login required,
+//***                        except /api/login, /api/register and /api/logout]
 
 const express = require('express');
+const session = require('express-session');   // npm install express-session
 const path = require('path');
 const fsp = require("fs").promises; // Use fs/promises for async/await file operations
 
@@ -31,6 +33,16 @@ app.use((req, res, next) => {
     next();
 });
 
+//*** SESSIONS
+// Remembers who is logged in. The browser gets a cookie holding only a random
+// session id; the username stays on the server in req.session.
+app.use(session({
+    secret: process.env.SESSION_SECRET || require('crypto').randomBytes(32).toString('hex'),
+    resave: false,
+    saveUninitialized: false,                         // no cookie until someone logs in
+    cookie: { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 8 }   // logged out after 8 hours
+}));
+
 //*** STATIC FILES
 // Only the css folder is served as-is, so server code (mysql.js has the DB password) is never sent to the browser
 app.use('/css', express.static(path.join(__dirname, 'css')));
@@ -46,14 +58,27 @@ async function readAndServe(filePath, res) {
     }
 }
 
-//*** PAGES
+//*** FIRST PAGE: the login page, or the homepage if already logged in
 app.get("/", async (req, res) => {
-    await readAndServe(path.join(__dirname, "homepage.html"), res);
+    const page = req.session.userId ? "homepage.html" : "login.html";
+    await readAndServe(path.join(__dirname, page), res);
 });
 
+//*** LOGIN ROUTES (open to everyone)
+app.use('/api', require('./auth'));          // login, logout and account creation
+
+//*** LOGIN REQUIRED for everything below this point
+app.use((req, res, next) => {
+    if (req.session.userId) return next();
+    if (req.path.startsWith('/api/')) return errorPage(res, 401, "Please log in first.");
+    res.redirect('/');                       // pages go back to the login page
+});
+
+//*** PAGES
 // Any page in the nav bar; pages not built yet show the placeholder
 app.get("/:page.html", async (req, res) => {
     const page = req.params.page;
+    if (page === "login") return res.redirect('/');                         // already logged in
     if (!/^[\w-]+$/.test(page)) return res.status(404).send("Not found");   // no ../ tricks
 
     const file = path.join(__dirname, page + ".html");
@@ -86,3 +111,4 @@ process.on('SIGINT', async () => {
     await pool.end();
     process.exit(0);
 });
+
