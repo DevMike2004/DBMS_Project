@@ -24,21 +24,21 @@ Who is working on what. If you need to change something in someone else's area (
 
 Build each page and connect it to the endpoints listed beside it.
 
-- [ ] **Home**: cookable recipes, "almost there" recipes, expiring soon, use-it-up suggestions
+- [X] **Home**: cookable recipes, "almost there" recipes, expiring soon, use-it-up suggestions
   - Uses `GET /api/recipes/cookable`, `GET /api/recipes/almost`, `GET /api/inventory/expiring`, `GET /api/recipes/use-it-up`
-- [ ] **Pantry**: view inventory by location; add, edit and remove batches and ingredients
+- [X] **Pantry**: view inventory by location; add, edit and remove batches and ingredients
   - Uses `GET /api/inventory`, `GET /api/locations`, `GET /api/categories`, `GET /api/ingredients`, `POST/PUT/DELETE /api/inventory`, `POST/PUT/DELETE /api/ingredients`
-- [ ] **Recipe browser**: list recipes with search and filters (tag, cost, time)
+- [X] **Recipe browser**: list recipes with search and filters (tag, cost, time)
   - Uses `GET /api/recipes`, `GET /api/tags`
-- [ ] **Recipe detail**: ingredients needed vs. on hand, cost, tags, and a Cook button
+- [X] **Recipe detail**: ingredients needed vs. on hand, cost, tags, and a Cook button
   - Uses `GET /api/recipes/:id`, `POST /api/recipes/:id/cook`
-- [ ] **Recipe editor**: create, edit and delete recipes
+- [X] **Recipe editor**: create, edit and delete recipes
   - Uses `GET /api/ingredients`, `GET /api/tags`, `GET /api/recipes/:id`, `POST /api/recipes`, `PUT /api/recipes/:id`, `DELETE /api/recipes/:id`
-- [ ] **Shopping list**: what to buy for selected recipes, with estimated cost
+- [X] **Shopping list**: what to buy for selected recipes, with estimated cost
   - Uses `GET /api/shopping-list`
-- [ ] **Reports**: most cooked, spending by month, price history, recent cooks
+- [X] **Reports**: most cooked, spending by month, price history, recent cooks
   - Uses `GET /api/reports/most-cooked`, `GET /api/reports/spending`, `GET /api/reports/price-history/:ingredientId`, `GET /api/cook-log`
-- [ ] Show error messages from the API to the user (for example, "Not enough ingredients" when cooking fails)
+- [X] Show error messages from the API to the user (for example, "Not enough ingredients" when cooking fails)
 
 ---
 
