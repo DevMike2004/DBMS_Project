@@ -8,7 +8,7 @@ const config = {
     waitForConnections: true, 
     connectionLimit: 10,
     queueLimit: 0,
-    dataStrings: true,
+    dateStrings: true,
 }
 
 const pool = sql.createPool(config);

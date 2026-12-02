@@ -45,25 +45,25 @@ Build each page and connect it to the endpoints listed beside it.
 ## Backend A: Pantry and shopping
 
 **Lookups**
-- [ ] `GET /api/categories`: list categories
-- [ ] `GET /api/locations`: list storage locations
+- [X] `GET /api/categories`: list categories
+- [X] `GET /api/locations`: list storage locations
 
 **Ingredients**
-- [ ] `GET /api/ingredients`: list or search ingredients, with amount on hand
-- [ ] `GET /api/ingredients/:id`: one ingredient with its batches
-- [ ] `POST /api/ingredients`: add an ingredient
-- [ ] `PUT /api/ingredients/:id`: edit an ingredient
-- [ ] `DELETE /api/ingredients/:id`: delete an ingredient (blocked if a recipe uses it)
+- [X] `GET /api/ingredients`: list or search ingredients, with amount on hand
+- [X] `GET /api/ingredients/:id`: one ingredient with its batches
+- [X] `POST /api/ingredients`: add an ingredient
+- [X] `PUT /api/ingredients/:id`: edit an ingredient
+- [X] `DELETE /api/ingredients/:id`: delete an ingredient (blocked if a recipe uses it)
 
 **Inventory**
-- [ ] `GET /api/inventory`: on-hand batches, by location
-- [ ] `POST /api/inventory`: add a purchase
-- [ ] `PUT /api/inventory/:id`: edit a batch
-- [ ] `DELETE /api/inventory/:id`: remove a batch
-- [ ] `GET /api/inventory/expiring`: batches expiring within N days
+- [X] `GET /api/inventory`: on-hand batches, by location
+- [X] `POST /api/inventory`: add a purchase
+- [X] `PUT /api/inventory/:id`: edit a batch
+- [X] `DELETE /api/inventory/:id`: remove a batch
+- [X] `GET /api/inventory/expiring`: batches expiring within N days
 
 **Shopping**
-- [ ] `GET /api/shopping-list`: combined list of missing ingredients for one or more recipes, with estimated cost
+- [X] `GET /api/shopping-list`: combined list of missing ingredients for one or more recipes, with estimated cost
 
 ---
 
