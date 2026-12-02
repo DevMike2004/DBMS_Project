@@ -5,104 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Recipe Editor</title>
     <link rel="stylesheet" href="css/styles.css">
-    <style>
-        .filter-form {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            align-items: flex-end;
-            gap: 12px;
-            margin-bottom: 30px;
-        }
-
-            .filter-form label {
-                display: flex;
-                flex-direction: column;
-                text-align: left;
-                font-size: 14px;
-                color: #333;
-                gap: 4px;
-            }
-
-            .filter-form input,
-            .filter-form select,
-            .filter-form textarea {
-                padding: 10px;
-                font-size: 15px;
-                border: 1px solid #999;
-                background-color: #fff;
-            }
-
-                .filter-form input[type="number"] {
-                    width: 110px;
-                }
-
-            .filter-form textarea {
-                width: 300px;
-                height: 80px;
-                resize: vertical;
-            }
-
-        .action-button {
-            padding: 11px 20px;
-            font-size: 16px;
-            border: 1px solid #333;
-            cursor: pointer;
-            background-color: #333;
-            color: #fff;
-        }
-
-            .action-button:hover {
-                background-color: #555;
-            }
-
-            .action-button.secondary {
-                background-color: #fff;
-                color: #333;
-                border-color: #999;
-            }
-
-                .action-button.secondary:hover {
-                    background-color: #555;
-                    color: #fff;
-                }
-
-            .action-button.delete {
-                background-color: #b00020;
-                border-color: #b00020;
-            }
-
-                .action-button.delete:hover {
-                    background-color: #d32f2f;
-                }
-
-        #results table {
-            width: 800px;
-            max-width: 100%;
-        }
-
-        #results th,
-        #results td {
-            padding: 8px;
-        }
-
-        .message {
-            color: #333;
-        }
-
-        .error {
-            color: #b00020;
-        }
-
-        .editor-section {
-            margin-bottom: 20px;
-        }
-
-            .editor-section h3 {
-                margin-bottom: 8px;
-                color: #333;
-            }
-    </style>
 </head>
 <body class="site-page">
     <div class="home-bar">
@@ -148,11 +50,12 @@
         function tableToObjects(table) {
             if (!table) return [];
             const rows = Array.from(table.querySelectorAll("tr"));
-            const keys = Array.from(rows[0].querySelectorAll("th")).map(th => th.textContent.toLowerCase());
+            // data-field holds the database column name (the heading text is formatted for display)
+            const keys = Array.from(rows[0].querySelectorAll("th")).map(th => th.dataset.field || th.textContent.toLowerCase());
             return rows.slice(1)
                 .map(row => Array.from(row.querySelectorAll("td")))
                 .filter(cells => cells.length === keys.length)   // skips the "No results" row
-                .map(cells => Object.fromEntries(keys.map((k, i) => [k, cells[i].textContent])));
+                .map(cells => Object.fromEntries(keys.map((k, i) => [k, cells[i].dataset.value ?? cells[i].textContent])));   // data-value = raw value, e.g. 0.98 not $0.98
         }
 
         function apiError(doc, fallback) {

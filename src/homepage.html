@@ -5,117 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Home</title>
     <link rel="stylesheet" href="css/styles.css">
-    <style>
-        body {
-            margin: 0;
-            min-height: 100vh;
-            background-color: #f8f3e6;
-            font-family: Arial, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-
-        h1 {
-            color: #333;
-            margin-bottom: 30px;
-        }
-
-        .finder-nav {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 12px;
-            padding: 0 20px;
-        }
-
-        .nav-item {
-            padding: 12px 20px;
-            background-color: #ffffff;
-            color: #333;
-            text-decoration: none;
-            border: 1px solid #999;
-            font-size: 16px;
-            transition: background-color 0.2s, color 0.2s;
-        }
-
-        .nav-item:hover {
-            background-color: #555;
-            color: #fff;
-        }
-
-        .nav-item.active {
-            background-color: #333;
-            color: #fff;
-            border-color: #333;
-        }
-
-        .home-lists {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            align-items: flex-start;
-            gap: 20px;
-            margin-top: 40px;
-            padding: 0 20px 40px;
-        }
-
-        .home-panel {
-            background-color: #fff;
-            border: 1px solid #999;
-            padding: 16px 20px;
-            width: 280px;
-        }
-
-        .home-panel h2 {
-            margin: 0 0 4px;
-            font-size: 18px;
-            color: #333;
-        }
-
-        .home-panel .hint {
-            margin: 0 0 12px;
-            font-size: 13px;
-            color: #666;
-        }
-
-        .home-panel ul {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-            max-height: 320px;
-            overflow-y: auto;
-        }
-
-        .home-panel li {
-            padding: 8px 0;
-            border-top: 1px solid #ddd;
-        }
-
-        .home-panel li a {
-            color: #333;
-            font-weight: bold;
-            text-decoration: none;
-        }
-
-        .home-panel li a:hover {
-            text-decoration: underline;
-        }
-
-        .home-panel .detail {
-            display: block;
-            font-size: 13px;
-            color: #666;
-            margin-top: 2px;
-        }
-
-        .home-panel .error {
-            color: #b00020;
-        }
-    </style>
 </head>
-<body>
+<body class="home-page">
     <h1>Smart Pantry</h1>
     <nav class="finder-nav">
         <a href="homepage.html" class="nav-item active">Home</a>
@@ -157,11 +48,12 @@
             }
             const rows = Array.from(doc.querySelectorAll("table tr"));
             if (rows.length === 0) return [];
-            const keys = Array.from(rows[0].querySelectorAll("th")).map(th => th.textContent.toLowerCase());
+            // data-field holds the database column name (the heading text is formatted for display)
+            const keys = Array.from(rows[0].querySelectorAll("th")).map(th => th.dataset.field || th.textContent.toLowerCase());
             return rows.slice(1)
                 .map(row => Array.from(row.querySelectorAll("td")))
                 .filter(cells => cells.length === keys.length)
-                .map(cells => Object.fromEntries(keys.map((k, i) => [k, cells[i].textContent])));
+                .map(cells => Object.fromEntries(keys.map((k, i) => [k, cells[i].dataset.value ?? cells[i].textContent])));   // data-value = raw value, e.g. 0.98 not $0.98
         }
 
         // Fill one panel: each recipe links to its detail page, with a detail line under it

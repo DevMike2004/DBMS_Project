@@ -95,7 +95,10 @@ async function recipeTables(id) {
     const [ingredients, ingFields] = await pool.execute(
         `SELECT ri.ingredient_id, i.name AS ingredient, ri.quantity, i.base_unit AS unit,
                 COALESCE(s.total_qty, 0) AS on_hand,
-                ROUND(ri.quantity * i.avg_price_per_unit, 2) AS est_cost
+                ROUND(ri.quantity * i.avg_price_per_unit, 2) AS est_cost,
+                CASE WHEN COALESCE(s.total_qty, 0) >= ri.quantity THEN 'Have'
+                     WHEN COALESCE(s.total_qty, 0) > 0            THEN 'Short'
+                     ELSE 'Missing' END AS status
            FROM recipe_ingredient ri
            JOIN ingredient i              ON i.id = ri.ingredient_id
            LEFT JOIN v_ingredient_stock s ON s.ingredient_id = ri.ingredient_id
