@@ -35,6 +35,11 @@
             <p class="hint">Uses ingredients expiring within 7 days</p>
             <ul id="use-it-up-list"><li>Loading...</li></ul>
         </div>
+        <div class="home-panel">
+            <h2>Expiring Soon</h2>
+            <p class="hint">Pantry items expiring within 7 days</p>
+            <ul id="expiring-list"><li>Loading...</li></ul>
+        </div>
     </section>
 
     <script>
@@ -90,6 +95,38 @@
             r => "Need: " + r.missing);
         fillList("use-it-up-list", "/api/recipes/use-it-up", "Nothing is expiring in the next 7 days.",
             r => "Uses: " + r.uses_expiring);
+
+        // Expiring Soon: GET /api/inventory/expiring returns JSON (not an HTML table)
+        async function fillExpiring() {
+            const list = document.getElementById("expiring-list");
+            try {
+                const res = await fetch("/api/inventory/expiring?days=7");
+                const items = await res.json();
+                if (!res.ok) throw new Error(items.error || "Could not load.");
+                list.innerHTML = "";
+                if (items.length === 0) {
+                    list.innerHTML = "<li>Nothing is expiring this week.</li>";
+                    return;
+                }
+                items.forEach(b => {
+                    const days = b.days_until_expiration;
+                    const li = document.createElement("li");
+                    const a = document.createElement("a");
+                    a.href = "pantry.html";
+                    a.textContent = b.ingredient_name;
+                    const detail = document.createElement("span");
+                    detail.className = "detail";
+                    detail.textContent = Number(b.quantity) + " " + b.base_unit + " · " + b.location + " · " +
+                        (days <= 0 ? "expires today" : "expires in " + days + " day" + (days === 1 ? "" : "s"));
+                    li.append(a, detail);
+                    list.appendChild(li);
+                });
+            } catch (err) {
+                list.innerHTML = '<li class="error"></li>';
+                list.firstChild.textContent = err.message === "Failed to fetch" ? "Could not reach the server." : err.message;
+            }
+        }
+        fillExpiring();
     </script>
 </body>
 </html>

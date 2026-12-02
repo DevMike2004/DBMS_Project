@@ -12,7 +12,7 @@ const path = require('path');
 const fsp = require("fs").promises; // Use fs/promises for async/await file operations
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = 3000;
 
 // Requires the exported pool object from the local 'mysql.js' file
 // (requiring it here also runs the connection check at startup)
@@ -44,8 +44,9 @@ app.use(session({
 }));
 
 //*** STATIC FILES
-// Only the css folder is served as-is, so server code (mysql.js has the DB password) is never sent to the browser
+// Only the css and js folders are served as-is, so server code (mysql.js has the DB password) is never sent to the browser
 app.use('/css', express.static(path.join(__dirname, 'css')));
+app.use('/js', express.static(path.join(__dirname, 'js')));      // browser scripts shared by the pages
 
 async function readAndServe(filePath, res) {
     try {
@@ -79,7 +80,9 @@ app.use((req, res, next) => {
 app.get("/:page.html", async (req, res) => {
     const page = req.params.page;
     if (page === "login") return res.redirect('/');                         // already logged in
-    if (!/^[\w-]+$/.test(page)) return res.status(404).send("Not found");   // no ../ tricks
+    if (!/^[\w-]+$/.test(page)) return res.status(404).send("Not found");   
+    // regex operators to only allow certain values in the address bar
+    // stops things like running scripts via address bar and accessing certain file paths we don't allow them to access
 
     const file = path.join(__dirname, page + ".html");
     try {

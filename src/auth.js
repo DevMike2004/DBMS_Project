@@ -10,7 +10,7 @@
 //*** Login and register take form fields (or JSON):   username, password
 //*** Problems are sent back to the login page as  /?error=...  or  /?message=...
 const express = require('express');
-const crypto = require('crypto');   // built into Node, nothing to install
+const crypto = require('crypto');   // built into Node
 const router = express.Router();
 
 const pool = require('./mysql');

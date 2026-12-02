@@ -3,17 +3,464 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Under Construction</title>
+    <title>Pantry</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="site-page">
     <div class="home-bar">
-        <a href="/" class="home-button">Home</a>
+        <nav class="finder-nav">
+            <a href="homepage.html" class="nav-item">Home</a>
+            <a href="pantry.html" class="nav-item active">Pantry</a>
+            <a href="recipe-browser.html" class="nav-item">Recipe Browser</a>
+            <a href="recipe-detail.html" class="nav-item">Recipe Detail</a>
+            <a href="recipe-editor.html" class="nav-item">Recipe Editor</a>
+            <a href="shopping-list.html" class="nav-item">Shopping List</a>
+            <a href="reports.html" class="nav-item">Reports</a>
+            <a href="/api/logout" class="nav-item">Log out</a>
+        </nav>
     </div>
 
     <main class="page-content">
-        <h1>Under Construction</h1>
-        <p>This feature is being built and will be available soon.</p>
+        <h1>Pantry</h1>
+
+        <!-- ===== Add a purchase: POST /api/inventory ===== -->
+        <section class="page-section">
+            <h2>Add a purchase</h2>
+            <form class="form-card filter-form" id="purchase-form">
+                <label>
+                    Ingredient
+                    <select name="ingredient_id" id="purchase-ingredient" required></select>
+                </label>
+                <label>
+                    <span>Amount (<span id="purchase-unit">unit</span>)</span>
+                    <input type="number" name="quantity" min="0.01" step="0.01" required>
+                </label>
+                <label>
+                    Stored in
+                    <select name="location_id" id="purchase-location" required></select>
+                </label>
+                <label>
+                    Total price paid ($)
+                    <input type="number" name="total_price" min="0" step="0.01" placeholder="Optional">
+                </label>
+                <label>
+                    Bought on
+                    <input type="date" name="purchase_date" id="purchase-date">
+                </label>
+                <label>
+                    Expires on
+                    <input type="date" name="expiration_date" title="Leave blank if it doesn't expire">
+                </label>
+                <button type="submit" class="action-button">Add to pantry</button>
+            </form>
+            <p id="purchase-message"></p>
+        </section>
+
+        <!-- ===== What's on hand: GET /api/inventory, PUT/DELETE /api/inventory/:id ===== -->
+        <section class="page-section">
+            <h2>On hand</h2>
+            <form class="filter-form" id="inventory-filter">
+                <label>
+                    Search
+                    <input type="text" id="inventory-search" placeholder="Ingredient name">
+                </label>
+                <label>
+                    Location
+                    <select id="inventory-location"></select>
+                </label>
+                <label>
+                    Show
+                    <select id="inventory-show">
+                        <option value="all">Everything</option>
+                        <option value="soon">Expiring within 7 days</option>
+                        <option value="expired">Expired</option>
+                    </select>
+                </label>
+            </form>
+
+            <!-- Edit panel for one batch (hidden until "Edit" is clicked) -->
+            <form class="form-card filter-form" id="batch-edit" hidden>
+                <h3 class="form-title" id="batch-edit-title">Edit batch</h3>
+                <label>
+                    <span>Amount (<span id="batch-edit-unit">unit</span>)</span>
+                    <input type="number" name="quantity" min="0" step="0.01" required>
+                </label>
+                <label>
+                    Stored in
+                    <select name="location_id" id="batch-edit-location" required></select>
+                </label>
+                <label>
+                    Expires on
+                    <input type="date" name="expiration_date">
+                </label>
+                <label>
+                    <span>Price per <span id="batch-edit-unit2">unit</span> ($)</span>
+                    <input type="number" name="unit_cost" min="0" step="0.0001">
+                </label>
+                <button type="submit" class="action-button">Save</button>
+                <button type="button" class="action-button secondary" id="batch-edit-cancel">Cancel</button>
+            </form>
+
+            <p id="inventory-message"></p>
+            <div id="inventory" class="tall-table"></div>
+        </section>
+
+        <!-- ===== Ingredients: GET/POST /api/ingredients, PUT/DELETE /api/ingredients/:id ===== -->
+        <section class="page-section">
+            <h2>Ingredients</h2>
+            <form class="form-card filter-form" id="ingredient-form">
+                <h3 class="form-title" id="ingredient-form-title">Add an ingredient</h3>
+                <label>
+                    Name
+                    <input type="text" name="name" maxlength="100" required>
+                </label>
+                <label>
+                    Category
+                    <select name="category_id" id="ingredient-category" required></select>
+                </label>
+                <label>
+                    Measured in
+                    <select name="base_unit" required>
+                        <option value="g">grams (g)</option>
+                        <option value="ml">milliliters (ml)</option>
+                        <option value="each">each</option>
+                    </select>
+                </label>
+                <label>
+                    Average price per unit ($)
+                    <input type="number" name="avg_price_per_unit" min="0" step="0.0001" value="0" required>
+                </label>
+                <button type="submit" class="action-button" id="ingredient-submit">Add ingredient</button>
+                <button type="button" class="action-button secondary" id="ingredient-cancel" hidden>Cancel</button>
+            </form>
+            <p id="ingredient-message"></p>
+
+            <form class="filter-form" id="ingredient-filter">
+                <label>
+                    Search
+                    <input type="text" id="ingredient-search" placeholder="Ingredient name">
+                </label>
+                <label>
+                    Category
+                    <select id="ingredient-filter-category"></select>
+                </label>
+            </form>
+            <div id="ingredients" class="tall-table"></div>
+        </section>
     </main>
+
+    <script src="js/app.js"></script>
+    <script>
+        // Everything the page knows, loaded from the API
+        let ingredients = [];   // GET /api/ingredients
+        let inventory = [];     // GET /api/inventory
+        let locations = [];     // GET /api/locations
+        let categories = [];    // GET /api/categories
+        let editingBatch = null;        // batch being edited, or null
+        let editingIngredient = null;   // ingredient being edited, or null
+
+        const $ = id => document.getElementById(id);
+
+        // Days from today until a YYYY-MM-DD date (negative = already past)
+        function daysUntil(date) {
+            if (!date) return null;
+            const ms = new Date(date + "T00:00:00") - new Date(today() + "T00:00:00");
+            return Math.round(ms / 86400000);
+        }
+
+        function expiresText(batch) {
+            const days = daysUntil(batch.expiration_date);
+            if (days === null) return "Doesn't expire";
+            if (days < 0) return `${batch.expiration_date} (expired)`;
+            if (days === 0) return `${batch.expiration_date} (today)`;
+            if (days <= 7) return `${batch.expiration_date} (${days} day${days === 1 ? "" : "s"})`;
+            return batch.expiration_date;
+        }
+
+        function expiresClass(batch) {
+            const days = daysUntil(batch.expiration_date);
+            if (days === null) return "";
+            if (days < 0) return "status-short";
+            if (days <= 7) return "status-warn";
+            return "";
+        }
+
+        // ===================== Loading =====================
+        async function loadAll() {
+            try {
+                [ingredients, inventory, locations, categories] = await Promise.all([
+                    fetchJson("/api/ingredients"),
+                    fetchJson("/api/inventory"),
+                    fetchJson("/api/locations"),
+                    fetchJson("/api/categories")
+                ]);
+            } catch (err) {
+                showMessage($("inventory-message"), err.message, true);
+                return;
+            }
+            fillDropdowns();
+            renderInventory();
+            renderIngredients();
+        }
+
+        // Reload only the data that changes (stock and ingredient totals)
+        async function reloadData() {
+            [ingredients, inventory] = await Promise.all([
+                fetchJson("/api/ingredients"),
+                fetchJson("/api/inventory")
+            ]);
+            renderInventory();
+            renderIngredients();
+            refillIngredientDropdown();
+        }
+
+        function refillIngredientDropdown() {
+            const select = $("purchase-ingredient");
+            const chosen = select.value;
+            fillSelect(select, ingredients, "id", "name", "Choose an ingredient");
+            select.value = chosen;
+            updatePurchaseUnit();
+        }
+
+        function fillDropdowns() {
+            refillIngredientDropdown();
+            fillSelect($("purchase-location"), locations, "id", "name", "Choose a location");
+            fillSelect($("batch-edit-location"), locations, "id", "name");
+            fillSelect($("inventory-location"), locations, "id", "name", "All locations");
+            fillSelect($("ingredient-category"), categories, "id", "name", "Choose a category");
+            fillSelect($("ingredient-filter-category"), categories, "id", "name", "All categories");
+            $("purchase-date").value = today();
+        }
+
+        // Show the right unit (g, ml, each) next to the amount box
+        function updatePurchaseUnit() {
+            const ing = ingredients.find(i => String(i.id) === $("purchase-ingredient").value);
+            $("purchase-unit").textContent = ing ? ing.base_unit : "unit";
+        }
+
+        // ===================== On hand =====================
+        function renderInventory() {
+            const search = $("inventory-search").value.trim().toLowerCase();
+            const location = $("inventory-location").value;
+            const show = $("inventory-show").value;
+
+            const rows = inventory.filter(b => {
+                if (search && !b.ingredient_name.toLowerCase().includes(search)) return false;
+                if (location && String(b.location_id) !== location) return false;
+                const days = daysUntil(b.expiration_date);
+                if (show === "soon") return days !== null && days >= 0 && days <= 7;
+                if (show === "expired") return days !== null && days < 0;
+                return true;
+            });
+
+            const card = buildTable(`On hand (${rows.length})`, [
+                { label: "Ingredient", html: b => escapeHtml(b.ingredient_name) },
+                { label: "Location",   html: b => escapeHtml(b.location) },
+                { label: "Amount",     num: true, html: b => escapeHtml(amount(b.quantity) + " " + b.base_unit) },
+                { label: "Bought",     html: b => escapeHtml(b.purchase_date) },
+                { label: "Expires",    html: b => escapeHtml(expiresText(b)), cls: expiresClass },
+                { label: "Price Per Unit", num: true, html: b => escapeHtml(money(b.unit_cost, 4)) },
+                { label: "",           html: b =>
+                    `<button type="button" class="small-button" data-edit-batch="${b.id}">Edit</button>
+                     <button type="button" class="small-button danger" data-remove-batch="${b.id}">Remove</button>` }
+            ], rows, "Nothing matches.");
+
+            $("inventory").innerHTML = "";
+            $("inventory").appendChild(card);
+        }
+
+        // Add a purchase
+        $("purchase-form").addEventListener("submit", async e => {
+            e.preventDefault();
+            const form = e.target;
+            const quantity = Number(form.quantity.value);
+            const total = form.total_price.value;
+
+            const body = {
+                ingredient_id: form.ingredient_id.value,
+                location_id: form.location_id.value,
+                quantity: String(Math.round(quantity * 100) / 100)
+            };
+            if (total !== "") body.unit_cost = (Number(total) / quantity).toFixed(4);   // price per g/ml/each
+            if (form.purchase_date.value) body.purchase_date = form.purchase_date.value;
+            if (form.expiration_date.value) body.expiration_date = form.expiration_date.value;
+
+            try {
+                await fetchJson("/api/inventory", { method: "POST", body });
+                const name = $("purchase-ingredient").selectedOptions[0].textContent;
+                showMessage($("purchase-message"), `Added ${amount(body.quantity)} ${$("purchase-unit").textContent} of ${name}.`);
+                form.quantity.value = "";
+                form.total_price.value = "";
+                form.expiration_date.value = "";
+                await reloadData();
+            } catch (err) {
+                showMessage($("purchase-message"), err.message, true);
+            }
+        });
+
+        // Edit and Remove buttons in the on-hand table
+        $("inventory").addEventListener("click", async e => {
+            const editId = e.target.dataset.editBatch;
+            const removeId = e.target.dataset.removeBatch;
+
+            if (editId) {
+                editingBatch = inventory.find(b => String(b.id) === editId);
+                const form = $("batch-edit");
+                $("batch-edit-title").textContent = "Edit " + editingBatch.ingredient_name;
+                $("batch-edit-unit").textContent = editingBatch.base_unit;
+                $("batch-edit-unit2").textContent = editingBatch.base_unit;
+                form.quantity.value = amount(editingBatch.quantity);
+                form.location_id.value = editingBatch.location_id;
+                form.expiration_date.value = editingBatch.expiration_date || "";
+                form.unit_cost.value = editingBatch.unit_cost ?? "";
+                form.hidden = false;
+                form.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+
+            if (removeId) {
+                const batch = inventory.find(b => String(b.id) === removeId);
+                if (!confirm(`Remove ${amount(batch.quantity)} ${batch.base_unit} of ${batch.ingredient_name}?`)) return;
+                try {
+                    await fetchJson("/api/inventory/" + removeId, { method: "DELETE" });
+                    showMessage($("inventory-message"), `Removed ${batch.ingredient_name}.`);
+                    await reloadData();
+                } catch (err) {
+                    showMessage($("inventory-message"), err.message, true);
+                }
+            }
+        });
+
+        // Save an edited batch
+        $("batch-edit").addEventListener("submit", async e => {
+            e.preventDefault();
+            const form = e.target;
+            const body = {
+                quantity: String(Math.round(Number(form.quantity.value) * 100) / 100),
+                location_id: form.location_id.value,
+                expiration_date: form.expiration_date.value || null,
+                unit_cost: form.unit_cost.value === "" ? null : Number(form.unit_cost.value).toFixed(4)
+            };
+            try {
+                await fetchJson("/api/inventory/" + editingBatch.id, { method: "PUT", body });
+                showMessage($("inventory-message"), `Saved ${editingBatch.ingredient_name}.`);
+                form.hidden = true;
+                editingBatch = null;
+                await reloadData();
+            } catch (err) {
+                showMessage($("inventory-message"), err.message, true);
+            }
+        });
+
+        $("batch-edit-cancel").addEventListener("click", () => {
+            $("batch-edit").hidden = true;
+            editingBatch = null;
+        });
+
+        // Filters redraw the table as you type or choose
+        ["inventory-search", "inventory-location", "inventory-show"].forEach(id =>
+            $(id).addEventListener("input", renderInventory));
+        $("inventory-filter").addEventListener("submit", e => e.preventDefault());
+        $("purchase-ingredient").addEventListener("change", updatePurchaseUnit);
+
+        // ===================== Ingredients =====================
+        function renderIngredients() {
+            const search = $("ingredient-search").value.trim().toLowerCase();
+            const category = $("ingredient-filter-category").value;
+
+            const rows = ingredients.filter(i =>
+                (!search || i.name.toLowerCase().includes(search)) &&
+                (!category || String(i.category_id) === category));
+
+            const card = buildTable(`Ingredients (${rows.length})`, [
+                { label: "Name",     html: i => escapeHtml(i.name) },
+                { label: "Category", html: i => escapeHtml(i.category) },
+                { label: "Unit",     html: i => escapeHtml(i.base_unit) },
+                { label: "Avg Price Per Unit", num: true, html: i => escapeHtml(money(i.avg_price_per_unit, 4)) },
+                { label: "On Hand",  num: true, html: i => escapeHtml(amount(i.quantity_on_hand) + " " + i.base_unit),
+                  cls: i => Number(i.quantity_on_hand) > 0 ? "" : "status-short" },
+                { label: "",         html: i =>
+                    `<button type="button" class="small-button" data-edit-ingredient="${i.id}">Edit</button>
+                     <button type="button" class="small-button danger" data-delete-ingredient="${i.id}">Delete</button>` }
+            ], rows, "Nothing matches.");
+
+            $("ingredients").innerHTML = "";
+            $("ingredients").appendChild(card);
+        }
+
+        // Switch the ingredient form between "add" and "edit"
+        function resetIngredientForm() {
+            editingIngredient = null;
+            $("ingredient-form").reset();
+            $("ingredient-form-title").textContent = "Add an ingredient";
+            $("ingredient-submit").textContent = "Add ingredient";
+            $("ingredient-cancel").hidden = true;
+        }
+
+        $("ingredient-form").addEventListener("submit", async e => {
+            e.preventDefault();
+            const form = e.target;
+            const body = {
+                name: form.name.value.trim(),
+                category_id: form.category_id.value,
+                base_unit: form.base_unit.value,
+                avg_price_per_unit: String(Number(form.avg_price_per_unit.value || 0))
+            };
+            try {
+                if (editingIngredient) {
+                    await fetchJson("/api/ingredients/" + editingIngredient.id, { method: "PUT", body });
+                    showMessage($("ingredient-message"), `Saved ${body.name}.`);
+                } else {
+                    await fetchJson("/api/ingredients", { method: "POST", body });
+                    showMessage($("ingredient-message"), `Added ${body.name}.`);
+                }
+                resetIngredientForm();
+                await reloadData();
+            } catch (err) {
+                showMessage($("ingredient-message"), err.message, true);
+            }
+        });
+
+        $("ingredient-cancel").addEventListener("click", () => {
+            resetIngredientForm();
+            $("ingredient-message").textContent = "";
+        });
+
+        // Edit and Delete buttons in the ingredients table
+        $("ingredients").addEventListener("click", async e => {
+            const editId = e.target.dataset.editIngredient;
+            const deleteId = e.target.dataset.deleteIngredient;
+
+            if (editId) {
+                editingIngredient = ingredients.find(i => String(i.id) === editId);
+                const form = $("ingredient-form");
+                form.name.value = editingIngredient.name;
+                form.category_id.value = editingIngredient.category_id;
+                form.base_unit.value = editingIngredient.base_unit;
+                form.avg_price_per_unit.value = Number(editingIngredient.avg_price_per_unit);
+                $("ingredient-form-title").textContent = "Edit " + editingIngredient.name;
+                $("ingredient-submit").textContent = "Save changes";
+                $("ingredient-cancel").hidden = false;
+                form.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+
+            if (deleteId) {
+                const ing = ingredients.find(i => String(i.id) === deleteId);
+                if (!confirm(`Delete ${ing.name}? This also removes its pantry batches.`)) return;
+                try {
+                    await fetchJson("/api/ingredients/" + deleteId, { method: "DELETE" });
+                    showMessage($("ingredient-message"), `Deleted ${ing.name}.`);
+                    await reloadData();
+                } catch (err) {
+                    showMessage($("ingredient-message"), err.message, true);   // e.g. used by a recipe
+                }
+            }
+        });
+
+        ["ingredient-search", "ingredient-filter-category"].forEach(id =>
+            $(id).addEventListener("input", renderIngredients));
+        $("ingredient-filter").addEventListener("submit", e => e.preventDefault());
+
+        loadAll();
+    </script>
 </body>
 </html>

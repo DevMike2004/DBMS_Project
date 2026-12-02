@@ -4,8 +4,8 @@
    Sections:
      1. Colors and fonts      change these to restyle the whole site
      2. Page backgrounds
-     3. Home button bar        (top of every page except the homepage)
-     4. Nav buttons            (homepage menu)
+     3. Home button bar        (top of every page except the homepage; holds the nav)
+     4. Nav buttons            (menu on every page except login)
      5. Page content and headings
      6. Forms and inputs
      7. Buttons
@@ -14,7 +14,13 @@
     10. Homepage panels        (Cook Now / Almost There / Use It Up)
     11. Recipe editor
     12. Login page
+    13. Pantry, shopping list and reports pages
    ===================================================================== */
+
+/* Anything with the "hidden" attribute stays hidden, even if it has a display style */
+[hidden] {
+    display: none !important;
+}
 
 
 /* ---------------------------------------------------------------------
@@ -33,6 +39,7 @@
     --error-hover:    #d32f2f;
     --success:        #2e7d32;   /* cook button */
     --success-hover:  #388e3c;
+    --warning:        #b45309;   /* expiring soon */
     --font:           Arial, sans-serif;
 
     /* Tables */
@@ -386,7 +393,7 @@ body.home-page {
     background-color: var(--surface);
     border: 1px solid var(--border);
     padding: 16px 20px;
-    width: 280px;
+    width: 250px;       /* four panels fit in one row on a laptop screen */
 }
 
 .home-panel h2 {
@@ -470,4 +477,154 @@ body.home-page {
 #login-message {
     min-height: 20px;
     margin-bottom: 20px;
+}
+
+
+/* ---------------------------------------------------------------------
+   13. Pantry, shopping list and reports pages
+   --------------------------------------------------------------------- */
+
+/* One block per topic (e.g. "Add a purchase", "On hand") */
+.page-section {
+    max-width: 900px;
+    margin: 0 auto 44px;
+}
+
+.page-section h2 {
+    color: var(--title);
+    margin-bottom: 14px;
+}
+
+/* A form inside a card, same look as the table cards */
+.form-card {
+    background-color: var(--surface);
+    border: var(--card-border) solid var(--card-edge);
+    box-shadow: var(--card-shadow) var(--card-shadow) 0 var(--card-edge);
+    padding: 16px;
+    margin: 0 auto 20px;
+}
+
+/* Title line inside a form card ("Edit Butter", "Add an ingredient") */
+.form-title {
+    flex-basis: 100%;
+    margin: 0 0 4px;
+    text-align: left;
+    color: var(--title);
+}
+
+/* Links styled as buttons (e.g. "Edit recipe") */
+a.action-button {
+    display: inline-block;
+    text-decoration: none;
+}
+
+/* Small buttons inside table rows (Edit, Remove, Delete) */
+.small-button {
+    padding: 5px 10px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    margin: 1px 2px;
+}
+
+.small-button:hover {
+    background-color: var(--dark-hover);
+    color: #fff;
+}
+
+.small-button.danger {
+    color: var(--error);
+    border-color: var(--error);
+}
+
+.small-button.danger:hover {
+    background-color: var(--error);
+    color: #fff;
+}
+
+/* Long tables (pantry) scroll inside their card; the header row stays visible */
+.tall-table .table-scroll {
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.tall-table .data-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+/* Expiring within 7 days: orange */
+.data-table td.status-warn {
+    color: var(--warning);
+    font-weight: bold;
+}
+
+/* Bold total line at the bottom of a table */
+.data-table tr.total-row td {
+    font-weight: bold;
+    background-color: var(--table-head);
+    border-top: 2px solid var(--card-edge);
+}
+
+/* Recipe checkboxes on the shopping list page */
+.choice-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 6px 16px;
+    max-height: 320px;
+    overflow-y: auto;
+    text-align: left;
+}
+
+.choice {
+    cursor: pointer;
+    padding: 4px 0;
+}
+
+#choice-count {
+    margin: 0 0 12px;
+}
+
+/* Spending chart on the reports page */
+.bar-rows {
+    padding: 14px;
+}
+
+.bar-row {
+    display: grid;
+    grid-template-columns: 80px 1fr 90px;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 14px;
+}
+
+.bar-track {
+    height: 18px;
+    background-color: var(--table-stripe);
+    border: 1px solid var(--table-line);
+}
+
+.bar-fill {
+    display: block;
+    height: 100%;
+    background-color: var(--dark);
+}
+
+.bar-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Printing a shopping list: just the list */
+@media print {
+    .home-bar, .page-section:first-of-type, button, h1 {
+        display: none !important;
+    }
+    .table-card {
+        box-shadow: none;
+    }
 }

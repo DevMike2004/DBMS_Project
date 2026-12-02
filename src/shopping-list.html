@@ -3,17 +3,171 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Under Construction</title>
+    <title>Shopping List</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="site-page">
     <div class="home-bar">
-        <a href="/" class="home-button">Home</a>
+        <nav class="finder-nav">
+            <a href="homepage.html" class="nav-item">Home</a>
+            <a href="pantry.html" class="nav-item">Pantry</a>
+            <a href="recipe-browser.html" class="nav-item">Recipe Browser</a>
+            <a href="recipe-detail.html" class="nav-item">Recipe Detail</a>
+            <a href="recipe-editor.html" class="nav-item">Recipe Editor</a>
+            <a href="shopping-list.html" class="nav-item active">Shopping List</a>
+            <a href="reports.html" class="nav-item">Reports</a>
+            <a href="/api/logout" class="nav-item">Log out</a>
+        </nav>
     </div>
 
     <main class="page-content">
-        <h1>Under Construction</h1>
-        <p>This feature is being built and will be available soon.</p>
+        <h1>Shopping List</h1>
+
+        <!-- Step 1: choose recipes (list comes from GET /api/recipes) -->
+        <section class="page-section">
+            <h2>Choose recipes</h2>
+            <form class="filter-form" id="recipe-filter">
+                <label>
+                    Search
+                    <input type="text" id="recipe-search" placeholder="Recipe title">
+                </label>
+                <button type="button" class="action-button secondary" id="clear-choices">Clear choices</button>
+            </form>
+            <div class="form-card choice-list" id="recipe-choices">
+                <p class="message">Loading recipes...</p>
+            </div>
+            <p id="choice-count" class="message"></p>
+            <button type="button" class="action-button" id="make-list">Make shopping list</button>
+        </section>
+
+        <!-- Step 2: the list (GET /api/shopping-list?recipe_ids=1,2) -->
+        <section class="page-section">
+            <p id="list-message"></p>
+            <div id="shopping-list"></div>
+        </section>
     </main>
+
+    <script src="js/app.js"></script>
+    <script>
+        const $ = id => document.getElementById(id);
+        let recipes = [];             // [{ id, title, cost_per_serving, ... }]
+        const chosen = new Set();     // ids of checked recipes (as strings)
+
+        // ---- Recipe checkboxes
+        function renderChoices() {
+            const search = $("recipe-search").value.trim().toLowerCase();
+            const box = $("recipe-choices");
+            box.innerHTML = "";
+
+            const shown = recipes.filter(r => !search || r.title.toLowerCase().includes(search));
+            if (shown.length === 0) {
+                box.innerHTML = '<p class="message">No recipes match.</p>';
+            }
+            shown.forEach(r => {
+                const label = document.createElement("label");
+                label.className = "choice";
+                const box2 = document.createElement("input");
+                box2.type = "checkbox";
+                box2.value = r.id;
+                box2.checked = chosen.has(String(r.id));
+                box2.addEventListener("change", () => {
+                    box2.checked ? chosen.add(String(r.id)) : chosen.delete(String(r.id));
+                    updateCount();
+                });
+                label.appendChild(box2);
+                label.appendChild(document.createTextNode(" " + r.title));
+                box.appendChild(label);
+            });
+            updateCount();
+        }
+
+        function updateCount() {
+            const n = chosen.size;
+            $("choice-count").textContent = n === 0 ? "No recipes chosen." : `${n} recipe${n === 1 ? "" : "s"} chosen.`;
+        }
+
+        async function loadRecipes() {
+            try {
+                const doc = await fetchPage("/api/recipes");
+                recipes = tableToObjects(doc.querySelector("table"));
+                renderChoices();
+            } catch (err) {
+                $("recipe-choices").innerHTML = "";
+                showMessage($("list-message"), err.message, true);
+            }
+        }
+
+        // ---- The shopping list
+        async function makeList() {
+            const ids = Array.from(chosen);
+            if (ids.length === 0) {
+                $("shopping-list").innerHTML = "";
+                return showMessage($("list-message"), "Choose at least one recipe.", true);
+            }
+            // Keep the choice in the address bar so the list can be bookmarked or refreshed
+            history.replaceState(null, "", "?recipe_ids=" + ids.join(","));
+
+            showMessage($("list-message"), "Making your list...");
+            try {
+                const data = await fetchJson("/api/shopping-list?recipe_ids=" + encodeURIComponent(ids.join(",")));
+                const names = ids.map(id => (recipes.find(r => String(r.id) === id) || {}).title || "Recipe " + id);
+
+                if (data.items.length === 0) {
+                    $("shopping-list").innerHTML = "";
+                    showMessage($("list-message"), "You already have everything for " + names.join(", ") + ".");
+                    return;
+                }
+
+                const card = buildTable("To buy for: " + names.join(", "), [
+                    { label: "Ingredient", html: i => escapeHtml(i.name) },
+                    { label: "Needed",     num: true, html: i => escapeHtml(amount(i.required_quantity) + " " + i.base_unit) },
+                    { label: "Have",       num: true, html: i => escapeHtml(amount(i.available_quantity) + " " + i.base_unit) },
+                    { label: "To Buy",     num: true, html: i => `<strong>${escapeHtml(amount(i.missing_quantity) + " " + i.base_unit)}</strong>` },
+                    { label: "Est Cost",   num: true, html: i => escapeHtml(money(i.estimated_cost)) }
+                ], data.items);
+
+                // Total row at the bottom
+                const total = document.createElement("tr");
+                total.className = "total-row";
+                total.innerHTML = `<td colspan="4">Estimated total</td><td class="num">${escapeHtml(money(data.total_estimated_cost))}</td>`;
+                card.querySelector("table").appendChild(total);
+
+                $("shopping-list").innerHTML = "";
+                $("shopping-list").appendChild(card);
+
+                const print = document.createElement("button");
+                print.type = "button";
+                print.className = "action-button secondary";
+                print.textContent = "Print list";
+                print.addEventListener("click", () => window.print());
+                $("shopping-list").appendChild(print);
+
+                $("list-message").textContent = "";
+                $("shopping-list").scrollIntoView({ behavior: "smooth", block: "start" });
+            } catch (err) {
+                $("shopping-list").innerHTML = "";
+                showMessage($("list-message"), err.message, true);
+            }
+        }
+
+        $("make-list").addEventListener("click", makeList);
+        $("recipe-search").addEventListener("input", renderChoices);
+        $("recipe-filter").addEventListener("submit", e => e.preventDefault());
+        $("clear-choices").addEventListener("click", () => {
+            chosen.clear();
+            renderChoices();
+            $("shopping-list").innerHTML = "";
+            $("list-message").textContent = "";
+            history.replaceState(null, "", location.pathname);
+        });
+
+        // Opened from a recipe page (shopping-list.html?recipe_ids=6)? Pre-check those and make the list.
+        (async () => {
+            const preset = new URLSearchParams(location.search).get("recipe_ids");
+            if (preset) preset.split(",").filter(id => /^\d+$/.test(id)).forEach(id => chosen.add(id));
+            await loadRecipes();
+            if (chosen.size > 0) makeList();
+        })();
+    </script>
 </body>
 </html>

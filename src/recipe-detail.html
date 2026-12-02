@@ -8,7 +8,16 @@
 </head>
 <body class="site-page">
     <div class="home-bar">
-        <a href="/" class="home-button">Home</a>
+        <nav class="finder-nav">
+            <a href="homepage.html" class="nav-item">Home</a>
+            <a href="pantry.html" class="nav-item">Pantry</a>
+            <a href="recipe-browser.html" class="nav-item">Recipe Browser</a>
+            <a href="recipe-detail.html" class="nav-item active">Recipe Detail</a>
+            <a href="recipe-editor.html" class="nav-item">Recipe Editor</a>
+            <a href="shopping-list.html" class="nav-item">Shopping List</a>
+            <a href="reports.html" class="nav-item">Reports</a>
+            <a href="/api/logout" class="nav-item">Log out</a>
+        </nav>
     </div>
 
     <main class="page-content">
@@ -77,6 +86,19 @@
                 cookBtn.addEventListener("click", () => cookRecipe(id));
                 results.appendChild(document.createElement("br"));
                 results.appendChild(cookBtn);
+
+                // Edit this recipe / make a shopping list for it
+                const links = [
+                    ["Edit recipe", "recipe-editor.html?id="],
+                    ["Shopping list", "shopping-list.html?recipe_ids="]
+                ];
+                links.forEach(([text, page]) => {
+                    const a = document.createElement("a");
+                    a.className = "action-button secondary";
+                    a.href = page + encodeURIComponent(id);
+                    a.textContent = text;
+                    results.append(" ", a);
+                });
 
             } catch (err) {
                 console.error("Could not load recipe:", err);

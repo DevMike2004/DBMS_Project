@@ -3,17 +3,211 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Under Construction</title>
+    <title>Reports</title>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body class="site-page">
     <div class="home-bar">
-        <a href="/" class="home-button">Home</a>
+        <nav class="finder-nav">
+            <a href="homepage.html" class="nav-item">Home</a>
+            <a href="pantry.html" class="nav-item">Pantry</a>
+            <a href="recipe-browser.html" class="nav-item">Recipe Browser</a>
+            <a href="recipe-detail.html" class="nav-item">Recipe Detail</a>
+            <a href="recipe-editor.html" class="nav-item">Recipe Editor</a>
+            <a href="shopping-list.html" class="nav-item">Shopping List</a>
+            <a href="reports.html" class="nav-item active">Reports</a>
+            <a href="/api/logout" class="nav-item">Log out</a>
+        </nav>
     </div>
 
     <main class="page-content">
-        <h1>Under Construction</h1>
-        <p>This feature is being built and will be available soon.</p>
+        <h1>Reports</h1>
+
+        <!-- Most cooked: GET /api/reports/most-cooked?limit= -->
+        <section class="page-section">
+            <h2>Most cooked recipes</h2>
+            <form class="filter-form" id="most-cooked-form">
+                <label>
+                    How many
+                    <input type="number" name="limit" min="1" max="100" value="10">
+                </label>
+                <button type="submit" class="action-button">Show</button>
+            </form>
+            <p id="most-cooked-message"></p>
+            <div id="most-cooked"></div>
+        </section>
+
+        <!-- Spending: GET /api/reports/spending?months= -->
+        <section class="page-section">
+            <h2>Spending by month</h2>
+            <form class="filter-form" id="spending-form">
+                <label>
+                    Last how many months (blank = all)
+                    <input type="number" name="months" min="1" max="120">
+                </label>
+                <button type="submit" class="action-button">Show</button>
+            </form>
+            <p id="spending-message"></p>
+            <div id="spending"></div>
+        </section>
+
+        <!-- Price history: GET /api/reports/price-history/:ingredientId -->
+        <section class="page-section">
+            <h2>Price history</h2>
+            <form class="filter-form" id="price-form">
+                <label>
+                    Ingredient
+                    <select name="ingredient" id="price-ingredient" required>
+                        <option value="">Loading ingredients...</option>
+                    </select>
+                </label>
+                <button type="submit" class="action-button">Show</button>
+            </form>
+            <p id="price-message"></p>
+            <div id="price-history"></div>
+        </section>
+
+        <!-- Cook log: GET /api/cook-log?limit= -->
+        <section class="page-section">
+            <h2>Recently cooked</h2>
+            <form class="filter-form" id="cook-log-form">
+                <label>
+                    How many
+                    <input type="number" name="limit" min="1" max="200" value="20">
+                </label>
+                <button type="submit" class="action-button">Show</button>
+            </form>
+            <p id="cook-log-message"></p>
+            <div id="cook-log"></div>
+        </section>
     </main>
+
+    <script src="js/app.js"></script>
+    <script>
+        // Put the table cards from an API page into a box on this page
+        function showCards(doc, box) {
+            box.innerHTML = "";
+            doc.querySelectorAll(".table-card").forEach(card => box.appendChild(card));
+        }
+
+        // Turn recipe titles into links to the recipe detail page.
+        // Uses the recipe_id column if there is one, otherwise id.
+        function linkTitles(box) {
+            box.querySelectorAll("table").forEach(table => {
+                const heads = Array.from(table.querySelectorAll("th")).map(th => th.dataset.field);
+                const titleCol = heads.indexOf("title");
+                const idCol = heads.includes("recipe_id") ? heads.indexOf("recipe_id") : heads.indexOf("id");
+                if (titleCol < 0 || idCol < 0) return;
+
+                table.querySelectorAll("tr").forEach((row, i) => {
+                    const cells = row.querySelectorAll("td");
+                    if (i === 0 || cells.length <= titleCol) return;
+                    const link = document.createElement("a");
+                    link.href = "recipe-detail.html?id=" + encodeURIComponent(cells[idCol].textContent);
+                    link.textContent = cells[titleCol].textContent;
+                    cells[titleCol].textContent = "";
+                    cells[titleCol].appendChild(link);
+                });
+            });
+        }
+
+        // Load one report into its box; show any error in its message line
+        async function loadReport(url, boxId, messageId, after) {
+            const box = document.getElementById(boxId);
+            const message = document.getElementById(messageId);
+            showMessage(message, "Loading...");
+            try {
+                const doc = await fetchPage(url);
+                showCards(doc, box);
+                message.textContent = "";
+                if (after) after(box);
+            } catch (err) {
+                box.innerHTML = "";
+                showMessage(message, err.message, true);
+            }
+        }
+
+        // Bar chart above the spending table (one bar per month)
+        function addSpendingChart(box) {
+            const rows = tableToObjects(box.querySelector("table"));
+            if (rows.length === 0) return;
+            const max = Math.max(...rows.map(r => Number(r.total_spent) || 0), 0.01);
+
+            const chart = document.createElement("div");
+            chart.className = "table-card bar-chart";
+            let html = "<h3>Spending chart</h3><div class=\"bar-rows\">";
+            rows.forEach(r => {
+                const pct = Math.round((Number(r.total_spent) || 0) / max * 100);
+                html += `<div class="bar-row">
+                            <span class="bar-label">${escapeHtml(r.month)}</span>
+                            <span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span>
+                            <span class="bar-value">${money(r.total_spent)}</span>
+                         </div>`;
+            });
+            chart.innerHTML = html + "</div>";
+            box.insertBefore(chart, box.firstChild);
+        }
+
+        // ---- Most cooked
+        function loadMostCooked() {
+            const limit = document.querySelector("#most-cooked-form [name=limit]").value;
+            const query = limit ? "?limit=" + encodeURIComponent(limit) : "";
+            loadReport("/api/reports/most-cooked" + query, "most-cooked", "most-cooked-message", linkTitles);
+        }
+
+        // ---- Spending
+        function loadSpending() {
+            const months = document.querySelector("#spending-form [name=months]").value;
+            const query = months ? "?months=" + encodeURIComponent(months) : "";
+            loadReport("/api/reports/spending" + query, "spending", "spending-message", addSpendingChart);
+        }
+
+        // ---- Price history
+        function loadPriceHistory() {
+            const id = document.getElementById("price-ingredient").value;
+            const message = document.getElementById("price-message");
+            if (!id) return showMessage(message, "Choose an ingredient.", true);
+            loadReport("/api/reports/price-history/" + encodeURIComponent(id), "price-history", "price-message");
+        }
+
+        // ---- Cook log
+        function loadCookLog() {
+            const limit = document.querySelector("#cook-log-form [name=limit]").value;
+            const query = limit ? "?limit=" + encodeURIComponent(limit) : "";
+            loadReport("/api/cook-log" + query, "cook-log", "cook-log-message", linkTitles);
+        }
+
+        // Ingredient dropdown for price history (JSON from Backend A)
+        async function loadIngredientChoices() {
+            const select = document.getElementById("price-ingredient");
+            try {
+                const ingredients = await fetchJson("/api/ingredients");
+                fillSelect(select, ingredients, "id", "name", "Choose an ingredient");
+            } catch (err) {
+                fillSelect(select, [], "id", "name", "Could not load ingredients");
+                showMessage(document.getElementById("price-message"), err.message, true);
+            }
+        }
+
+        // Each form reloads its own report
+        const forms = {
+            "most-cooked-form": loadMostCooked,
+            "spending-form": loadSpending,
+            "price-form": loadPriceHistory,
+            "cook-log-form": loadCookLog
+        };
+        Object.entries(forms).forEach(([id, load]) => {
+            document.getElementById(id).addEventListener("submit", e => {
+                e.preventDefault();
+                load();
+            });
+        });
+
+        // Load everything when the page opens
+        loadMostCooked();
+        loadSpending();
+        loadCookLog();
+        loadIngredientChoices();
+    </script>
 </body>
 </html>
