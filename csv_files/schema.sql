@@ -1,8 +1,11 @@
--- =============================================================
+-- Michael Allen
+-- DBMS
+-- Final project
+-- December 3, 2027
+-- Purpose: Create tables for bulk of database
 -- At-Home Recipe Finder — tables
 -- MySQL 8.0.16+ (needed for CHECK constraints)
 -- Creates the database and its tables only.
--- =============================================================
 
 DROP DATABASE IF EXISTS kitchen;
 CREATE DATABASE kitchen;

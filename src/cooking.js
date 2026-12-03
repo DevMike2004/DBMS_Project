@@ -1,3 +1,8 @@
+// Michael Allen
+// DBMS
+// December 3, 2027
+// Final Project
+// Purpose: Create the backend for the cooking functionality routes
 //*** cooking.js — cooking routes (Backend B)
 //***
 //*** Mounted in server.js:   app.use('/api', require('./cooking'));

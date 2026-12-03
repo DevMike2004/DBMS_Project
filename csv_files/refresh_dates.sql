@@ -1,5 +1,8 @@
--- =============================================================
--- refresh_dates.sql — move pantry dates up to today
+-- Michael Allen
+-- DBMS
+-- Final project
+-- December 3, 2027
+-- Purpose: Update the old pantry dates used for testing (many were expired)
 --
 -- Run any time (e.g. the morning of the demo):
 --   mysql -u root -p < refresh_dates.sql
@@ -17,7 +20,6 @@
 -- Items with a long shelf life (over 60 days: spices, cans, pasta...)
 -- or no expiration date are always fresh.
 -- Running it again re-dates everything relative to the new today.
--- =============================================================
 USE kitchen;
 
 SET @old_safe_updates = @@SQL_SAFE_UPDATES;

@@ -1,12 +1,13 @@
--- =============================================================
--- add_purchased_quantity.sql — bring an older kitchen database up to date
---
+-- Michael Allen
+-- DBMS
+-- Final project
+-- December 3, 2027
+-- Purpose: Bring an older kitchen database up to date
 -- For databases built before purchased_quantity was added to schema.sql.
 -- Adds the column and its trigger WITHOUT rebuilding, so your data is kept.
 -- Safe to run more than once.
 --
 --   mysql -u root -p < add_purchased_quantity.sql
--- =============================================================
 USE kitchen;
 
 -- 1. Add the column only if it isn't there yet

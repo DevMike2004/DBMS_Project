@@ -2,8 +2,7 @@
 // DBMS
 // December 3, 2027
 // Final Project
-// Purpose: define the routes and functionalities for the reports page
-
+//*** Purpose: define the routes and functionalities for the reports page
 //*** reports.js — report routes (Backend B)
 //***
 //*** Mounted in server.js:   app.use('/api', require('./reports'));

@@ -1,3 +1,8 @@
+// Michael Allen
+// DBMS
+// December 3, 2027
+// Final Project
+//*** Purpose: Creates server backend for node and initializes sql pool
 //*** server.js — main entry point. Run with:  node server.js   (from the src folder or anywhere)
 //***
 //***   /                 -> login.html, or homepage.html once logged in

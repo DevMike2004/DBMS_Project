@@ -1,3 +1,8 @@
+-- Michael Allen
+-- DBMS
+-- Final project
+-- December 3, 2027
+-- Purpose: Load CSV data into database tables
 -- Load the CSV files into the kitchen database (run schema.sql first).
 -- Run from the folder that contains the CSVs:
 --   mysql --local-infile=1 -u root -p < load_csv.sql

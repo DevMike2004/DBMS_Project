@@ -1,3 +1,8 @@
+-- Michael Allen
+-- DBMS
+-- Final project
+-- December 3, 2027
+-- Purpose: 
 -- Views used by the recipe routes (src/recipe.js). Run after schema.sql:
 --   mysql -u root -p < views.sql
 USE kitchen;

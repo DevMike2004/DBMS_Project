@@ -1,4 +1,8 @@
-//******************************************************************************
+// Michael Allen
+// DBMS
+// December 3, 2027
+// Final Project
+//*** Purpose: 
 //*** js/app.js — shared browser code for the pantry, shopping list and reports pages
 //***
 //*** Load it before a page's own script:   <script src="js/app.js"></script>
@@ -8,7 +12,6 @@
 //***     /api/categories, /api/locations) return JSON           -> use fetchJson()
 //***   - Backend B routes (/api/recipes, /api/reports/..., /api/cook-log) return
 //***     HTML pages with tables made by makeTable() in helper.js -> use fetchPage()
-//******************************************************************************
 
 // Escape text before putting it into HTML (same idea as escapeHtml in helper.js)
 function escapeHtml(value) {
@@ -35,9 +38,7 @@ function today() {
 }
 
 
-//******************************************************************************
 //*** Talking to the server
-//******************************************************************************
 
 // For JSON routes. Returns the data, or throws an Error with the server's message.
 //   const items = await fetchJson("/api/inventory");
@@ -97,9 +98,7 @@ function tableToObjects(table) {
 }
 
 
-//******************************************************************************
 //*** Building tables in the browser (same look as makeTable() on the server)
-//******************************************************************************
 
 // columns: [{ label: "Quantity", num: true, html: row => "..." }, ...]
 //   html returns the cell's HTML; escape any text from the database with escapeHtml().
@@ -127,9 +126,7 @@ function buildTable(heading, columns, rows, emptyText = "No results") {
 }
 
 
-//******************************************************************************
 //*** Messages
-//******************************************************************************
 
 // Show a message in an element:  showMessage(el, "Saved.")  or  showMessage(el, err.message, true)
 function showMessage(el, text, isError = false) {
