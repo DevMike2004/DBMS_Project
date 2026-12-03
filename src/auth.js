@@ -1,6 +1,6 @@
 // Michael Allen
 // DBMS
-// December 3, 2027
+// December 3, 2026
 // Final Project
 // Purpose: Create the backend for the authentication of user logins
 //*** auth.js — login, logout and account routes

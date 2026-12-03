@@ -1,7 +1,7 @@
 -- Michael Allen
 -- DBMS
 -- Final project
--- December 3, 2027
+-- December 3, 2026
 -- Purpose: create the users table for login process
 USE kitchen;
 

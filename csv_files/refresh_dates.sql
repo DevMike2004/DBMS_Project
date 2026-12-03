@@ -1,7 +1,7 @@
 -- Michael Allen
 -- DBMS
 -- Final project
--- December 3, 2027
+-- December 3, 2026
 -- Purpose: Update the old pantry dates used for testing (many were expired)
 --
 -- Run any time (e.g. the morning of the demo):

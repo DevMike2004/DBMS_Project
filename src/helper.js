@@ -1,6 +1,6 @@
 // Michael Allen
 // DBMS
-// December 3, 2027
+// December 3, 2026
 // Final Project
 //*** Purpose: Create helper functions for backend
 //*** routes/helpers.js — shared functions for building HTML responses

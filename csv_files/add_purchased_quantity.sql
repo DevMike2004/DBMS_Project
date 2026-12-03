@@ -1,7 +1,7 @@
 -- Michael Allen
 -- DBMS
 -- Final project
--- December 3, 2027
+-- December 3, 2026
 -- Purpose: Bring an older kitchen database up to date
 -- For databases built before purchased_quantity was added to schema.sql.
 -- Adds the column and its trigger WITHOUT rebuilding, so your data is kept.

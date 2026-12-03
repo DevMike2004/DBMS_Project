@@ -1,6 +1,6 @@
 // Michael Allen
 // DBMS
-// December 3, 2027
+// December 3, 2026
 // Final Project
 //*** Purpose: 
 //*** js/app.js — shared browser code for the pantry, shopping list and reports pages
