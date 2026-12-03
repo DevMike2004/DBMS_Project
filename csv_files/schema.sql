@@ -12,6 +12,7 @@ USE kitchen;
 -- Lookup tables
 -- -------------------------------------------------------------
 CREATE TABLE category (
+    -- AUTO_INCREMENT so that I don't have to manually enter an ID for each (persistent through most tables)
     id    INT AUTO_INCREMENT PRIMARY KEY,
     name  VARCHAR(50) NOT NULL UNIQUE
 );
@@ -36,8 +37,9 @@ CREATE TABLE ingredient (
     id                  INT AUTO_INCREMENT PRIMARY KEY,
     name                VARCHAR(100) NOT NULL UNIQUE,
     category_id         INT NOT NULL,
-    base_unit           ENUM('g', 'ml', 'each') NOT NULL,
+    base_unit           ENUM('g', 'ml', 'each') NOT NULL,       -- enum used: only those 3 values are allowed in the column
     avg_price_per_unit  DECIMAL(10,4) NOT NULL DEFAULT 0,
+    -- stop from deleting categories if an ingredient uses it
     CONSTRAINT fk_ingredient_category
         FOREIGN KEY (category_id) REFERENCES category(id)
         ON DELETE RESTRICT
@@ -57,15 +59,16 @@ CREATE TABLE inventory_item (
     purchase_date    DATE NOT NULL DEFAULT (CURRENT_DATE),
     expiration_date  DATE NULL,                        -- NULL = doesn't expire
     unit_cost        DECIMAL(10,4) NULL,               -- price paid per base unit
-    CONSTRAINT chk_inventory_qty CHECK (quantity >= 0),
+    CONSTRAINT chk_inventory_qty CHECK (quantity >= 0), -- make sure inventory quant. >= 0
     CONSTRAINT fk_inventory_ingredient
         FOREIGN KEY (ingredient_id) REFERENCES ingredient(id)
-        ON DELETE CASCADE,
+        ON DELETE CASCADE,      -- if parent row is deleted, remove all subsequent children
     CONSTRAINT fk_inventory_location
         FOREIGN KEY (location_id) REFERENCES storage_location(id)
         ON DELETE RESTRICT
 );
 
+-- these speed up query process so future queries only look at certain rows when executed
 CREATE INDEX idx_inventory_expiration ON inventory_item (expiration_date);
 CREATE INDEX idx_inventory_ingredient_qty ON inventory_item (ingredient_id, quantity);
 
@@ -87,7 +90,7 @@ CREATE TABLE recipe (
     servings      INT NOT NULL DEFAULT 1,
     prep_minutes  INT NOT NULL DEFAULT 0,
     cook_minutes  INT NOT NULL DEFAULT 0,
-    instructions  TEXT,
+    instructions  TEXT, -- different than varchar. More dynamic
     created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_recipe_servings CHECK (servings > 0)
 );

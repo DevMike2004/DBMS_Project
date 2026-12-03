@@ -23,7 +23,7 @@ USE kitchen;
 SET @old_safe_updates = @@SQL_SAFE_UPDATES;
 SET SQL_SAFE_UPDATES = 0;     -- MySQL Workbench blocks multi-row updates without this
 
-START TRANSACTION;
+START TRANSACTION;      -- if one query fails, all revert changes
 
 -- 1. Work out each batch's shelf life and group BEFORE changing any dates
 DROP TEMPORARY TABLE IF EXISTS refresh_plan;
@@ -33,6 +33,7 @@ SELECT  id,
         CASE
             WHEN expiration_date IS NULL                              THEN 'no_expiry'
             WHEN DATEDIFF(expiration_date, purchase_date) > 60        THEN 'fresh'
+            -- MOD is the same as '%' in other languages
             WHEN MOD(id, 5) = 0                                       THEN 'expired'
             WHEN MOD(id, 5) = 1                                       THEN 'soon'
             ELSE                                                           'fresh'
@@ -47,6 +48,7 @@ SET
     i.expiration_date = CASE p.plan
         WHEN 'no_expiry' THEN NULL
         -- expired 1-4 days ago
+        -- INTERVAL is used here to create the dates
         WHEN 'expired'   THEN CURRENT_DATE - INTERVAL (1 + MOD(i.id, 4)) DAY
         -- expires in 1-5 days
         WHEN 'soon'      THEN CURRENT_DATE + INTERVAL (1 + MOD(FLOOR(i.id / 5), 5)) DAY
@@ -64,7 +66,7 @@ SET
         ELSE CURRENT_DATE - INTERVAL MOD(i.id * 7, GREATEST(1, FLOOR(p.shelf_days / 2))) DAY
     END;
 
-COMMIT;
+COMMIT;     -- commit the changes of the transaction
 
 SET SQL_SAFE_UPDATES = @old_safe_updates;
 DROP TEMPORARY TABLE IF EXISTS refresh_plan;

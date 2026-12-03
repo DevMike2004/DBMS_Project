@@ -176,6 +176,7 @@
             if (days <= 7) return `${batch.expiration_date} (${days} day${days === 1 ? "" : "s"})`;
             return batch.expiration_date;
         }
+        
 
         function expiresClass(batch) {
             const days = daysUntil(batch.expiration_date);
