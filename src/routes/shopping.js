@@ -1,3 +1,9 @@
+/*
+Brennan Duff
+CSC 621
+12/3/26
+Final Project
+*/
 const express = require('express');
 const pool = require('../mysql');
 const { parseId } = require('../utils/validation');
