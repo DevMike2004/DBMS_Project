@@ -1,3 +1,9 @@
+// Michael Allen
+// DBMS
+// December 3, 2027
+// Final Project
+// Purpose: define the route's for various recipe functionalities of the web client
+
 //*** routes/tags.js — tag and recipe routes (Backend B)
 //***
 //*** Mount in index.js:   app.use('/api', require('./routes/tags'));
